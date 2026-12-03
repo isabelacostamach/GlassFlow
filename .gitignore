@@ -1,0 +1,30 @@
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Testes
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Banco e dados locais
+.dados_pg/
+*.db
+*.sqlite3
+instance/
+uploads/
+backups/
+
+# Logs
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db

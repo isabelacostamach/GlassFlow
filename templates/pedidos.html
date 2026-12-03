@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, pill with context %}
+{% block conteudo %}
+<div class="pg-topo">
+  <div><h1>Pedidos</h1><p class="sub">{{ lista | length }} {{ 'pedido' if lista | length == 1 else 'pedidos' }}{% if q or op or fin %} encontrados{% endif %}</p></div>
+  <div class="pg-acoes"><a class="btn" href="{{ url_for('pedido_novo') }}">{{ ic('plus', 18) }} Novo</a></div>
+</div>
+
+<form class="filtros" method="get">
+  <div class="busca">{{ ic('search', 18) }}<input class="campo" name="q" value="{{ q }}" placeholder="Buscar cliente ou número" autocomplete="off"></div>
+  <div class="dois">
+    <select class="campo" name="op" onchange="this.form.submit()">
+      <option value="">Execução</option>
+      {% for k, v in STATUS_OP.items() %}<option value="{{ k }}" {{ 'selected' if op == k }}>{{ v[0] }}</option>{% endfor %}
+    </select>
+    <select class="campo" name="fin" onchange="this.form.submit()">
+      <option value="">Pagamento</option>
+      {% for k, v in STATUS_FIN.items() %}<option value="{{ k }}" {{ 'selected' if fin == k }}>{{ v[0] }}</option>{% endfor %}
+    </select>
+  </div>
+</form>
+
+{% if erro %}<div class="erro" style="margin-bottom:12px">Não foi possível carregar os pedidos.<br><small>{{ erro }}</small></div>{% endif %}
+{% if not lista and not erro %}
+<div class="cartao vazio">{{ ic('clipboard', 40) }}<p class="mudo">{{ 'Nenhum pedido encontrado com esses filtros.' if (q or op or fin) else 'Nenhum pedido ainda. Feche um orçamento ou cadastre um novo pedido.' }}</p></div>
+{% endif %}
+
+<div class="lista-ped">
+{% for p in lista %}
+  {% set tot = p.valor_total | float %}
+  {% set pct = ([100, (p.valor_recebido | float) / tot * 100] | min) if tot > 0 else 0 %}
+  <a class="ped" href="{{ url_for('pedido_detalhe', pid=p.id) }}">
+    <div class="l1">
+      <div class="t"><b>#{{ p.numero }} · {{ p.cliente_nome }}</b><small>{{ p.tipo_servico or 'Serviço' }} · {{ p.data_fechamento | data_br }}</small></div>
+      <b class="val">{{ p.valor_total | brl }}</b>
+    </div>
+    <div class="prog-fino"><i style="width:{{ pct | round(0) | int }}%"></i></div>
+    <div class="l3"><span>Recebido {{ p.valor_recebido | brl }}</span><span>Saldo {{ p.saldo_pendente | brl }}</span></div>
+    <div class="tags">{{ pill(STATUS_OP, p.status_operacional) }}{{ pill(STATUS_FIN, p.status_financeiro) }}</div>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

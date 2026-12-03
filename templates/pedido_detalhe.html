@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, pill with context %}
+{% block conteudo %}
+{% set tot = r.valor_total | float %}
+{% set pct = ([100, (r.valor_recebido | float) / tot * 100] | min) if tot > 0 else 0 %}
+<div class="pg-topo">
+  <div><h1>Pedido #{{ p.numero }}</h1><p class="sub">{{ p.cliente_nome or r.cliente_nome }}</p></div>
+  <div class="pg-acoes">{% if r.status_operacional != 'cancelado' %}<a class="btn btn-cinza" href="{{ url_for('pedido_editar', pid=p.id) }}">{{ ic('edit', 16) }} Editar</a>{% endif %}<a class="btn btn-cinza" href="{{ url_for('pedidos') }}">Pedidos</a></div>
+</div>
+<div class="tags" style="margin:-6px 0 14px">{{ pill(STATUS_OP, r.status_operacional) }}{{ pill(STATUS_FIN, r.status_financeiro) }}</div>
+
+{% if msg %}<div class="{{ 'banner-ok' if ok else 'erro' }}" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+{% if r.status_operacional == 'cancelado' %}<div class="aviso" style="margin:0 0 12px;font-size:.85rem"><b>Pedido cancelado</b>{% if p.motivo_cancelamento %} · motivo: {{ p.motivo_cancelamento }}{% endif %}. Enganou-se? Veja a aba Execução para reativar.</div>{% endif %}
+{% if r.status_operacional == 'concluido' and (r.saldo_pendente | float) > 0.005 %}
+<div class="aviso" style="margin:0 0 12px;font-size:.85rem">Serviço concluído, mas ainda há <b>{{ r.saldo_pendente | brl }}</b> a receber.</div>
+{% endif %}
+
+<div class="abas">
+  <button type="button" data-aba="resumo">Resumo</button>
+  <button type="button" data-aba="financeiro">Financeiro</button>
+  <button type="button" data-aba="execucao">Execução</button>
+  <button type="button" data-aba="historico">Histórico</button>
+</div>
+
+<section class="aba-sec" id="aba-resumo">
+  <div class="cartao">
+    <div class="info-l"><span>Cliente</span><b>{{ p.cliente_nome or r.cliente_nome }}</b></div>
+    {% if p.cliente_telefone %}<div class="info-l"><span>Telefone</span><b><a href="tel:{{ p.cliente_telefone }}" style="color:var(--azul)">{{ p.cliente_telefone }}</a></b></div>{% endif %}
+    <div class="info-l"><span>Serviço</span><b>{{ p.tipo.nome if p.tipo else '—' }}</b></div>
+    {% if p.endereco_servico %}<div class="info-l"><span>Endereço</span><b>{{ p.endereco_servico }}</b></div>{% endif %}
+    <div class="info-l"><span>Fechamento</span><b>{{ p.data_fechamento | data_br }}</b></div>
+    <div class="info-l"><span>Previsão</span><b>{{ (p.data_prevista | data_br) if p.data_prevista else 'A definir' }}</b></div>
+    <div class="info-l"><span>Condição</span><b>{{ condicoes.get(p.condicao_pagamento, p.condicao_pagamento) }}</b></div>
+    <div class="info-l"><span>Valor</span><b>{{ p.valor_bruto | brl }}</b></div>
+    {% if (p.desconto | float) > 0 %}<div class="info-l"><span>Desconto</span><b>− {{ p.desconto | brl }}</b></div>{% endif %}
+    <div class="info-l" style="border:0"><span>Total</span><b style="font-size:1.1rem">{{ p.valor_total | brl }}</b></div>
+  </div>
+  {% if p.descricao %}<div class="cartao" style="margin-top:12px"><div class="cab"><h2>Descrição</h2></div><p style="white-space:pre-line;font-size:.92rem">{{ p.descricao }}</p></div>{% endif %}
+  {% if p.itens %}
+  <div class="cartao" style="margin-top:12px"><div class="cab"><h2>Itens</h2></div>
+    {% for it in p.itens %}<div class="res-item"><span>{{ it.descricao }}{% if (it.quantidade | float) > 1 %} × {{ it.quantidade | float | int }}{% endif %}</span><b>{{ ((it.valor_unitario | float) * (it.quantidade | float)) | brl }}</b></div>{% endfor %}
+  </div>
+  {% endif %}
+  {% if p.observacoes %}<div class="cartao" style="margin-top:12px"><div class="cab"><h2>Observações</h2></div><p style="white-space:pre-line;font-size:.92rem">{{ p.observacoes }}</p></div>{% endif %}
+</section>
+
+<section class="aba-sec" id="aba-financeiro" hidden>
+  <div class="k3">
+    <div class="cartao"><small>Total</small><b>{{ r.valor_total | brl }}</b></div>
+    <div class="cartao"><small>Recebido</small><b style="color:var(--verde)">{{ r.valor_recebido | brl }}</b></div>
+    <div class="cartao"><small>Saldo</small><b style="color:{{ 'var(--verm)' if r.status_financeiro == 'em_atraso' else 'inherit' }}">{{ r.saldo_pendente | brl }}</b></div>
+  </div>
+  <div class="prog-fino" style="margin:14px 2px"><i style="width:{{ pct | round(0) | int }}%"></i></div>
+  {% if r.status_operacional != 'cancelado' %}<a class="btn btn-cinza" style="width:100%;margin-bottom:4px" href="{{ url_for('pedido_renegociar', pid=p.id) }}">Refazer parcelas / mudar valor</a>{% endif %}
+
+  <div class="cartao" style="margin-top:12px">
+    <div class="cab"><h2>Parcelas</h2></div>
+    {% for pa in parcelas %}
+    {% set st = SIT.get(pa.situacao, (pa.situacao, 'c-mud')) %}
+    <div class="parc">
+      <div class="l1"><div><b>{{ pa.descricao }}</b><small class="mudo" style="display:block">Vence em {{ pa.vencimento | data_br }}{% if (pa.valor_recebido | float) > 0 and pa.situacao != 'paga' %} · recebido {{ pa.valor_recebido | brl }}{% endif %}</small></div>
+        <div style="text-align:right"><b>{{ pa.valor | brl }}</b><br><span class="tag {{ st[1] }}">{{ st[0] }}</span></div></div>
+      {% if pa.situacao != 'cancelada' %}
+      <details class="acao">
+        <summary>{{ 'Ver opções' if pa.situacao == 'paga' else 'Registrar recebimento / alterar vencimento' }}</summary>
+        {% if (pa.saldo | float) > 0.005 %}
+        <form method="post" action="{{ url_for('pedido_receber', pid=p.id) }}">
+          <input type="hidden" name="parcela_id" value="{{ pa.id }}">
+          <div class="gr2">
+            <div><label class="rot">Valor recebido (R$)</label><input class="campo" name="valor" inputmode="decimal" value="{{ '%.2f' | format(pa.saldo | float) | replace('.', ',') }}"></div>
+            <div><label class="rot">Data</label><input class="campo" type="date" name="data" value="{{ hoje }}"></div>
+          </div>
+          <div><label class="rot">Forma de pagamento</label><select class="campo" name="forma_pagamento_id"><option value="">Selecione</option>{% for f in formas %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></div>
+          <button class="btn">Registrar recebimento</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('pedido_vencimento', pid=p.id) }}">
+          <input type="hidden" name="parcela_id" value="{{ pa.id }}">
+          <div><label class="rot">Novo vencimento</label><input class="campo" type="date" name="vencimento" value="{{ pa.vencimento }}"></div>
+          <button class="btn btn-cinza">Alterar vencimento</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}<p class="mudo" style="font-size:.88rem">Nenhuma parcela cadastrada.</p>{% endfor %}
+  </div>
+
+  <div class="cartao" style="margin-top:12px">
+    <div class="cab"><h2>Recebimentos</h2></div>
+    {% for rc in receb %}
+    <div class="parc">
+      <div class="l1"><div><b {% if rc.estornado %}style="text-decoration:line-through;color:var(--mudo)"{% endif %}>{{ rc.valor | brl }}</b>
+        <small class="mudo" style="display:block">{{ rc.data_recebimento | data_br }}{% if rc.forma %} · {{ rc.forma.nome }}{% endif %}{% if rc.estornado %} · estornado{% if rc.motivo_estorno %}: {{ rc.motivo_estorno }}{% endif %}{% endif %}</small></div>
+        {% if rc.estornado %}<span class="tag c-mud">Estornado</span>{% else %}<span class="tag c-ok">Recebido</span>{% endif %}</div>
+      {% if not rc.estornado %}
+      <details class="acao"><summary style="color:var(--verm)">Estornar</summary>
+        <form method="post" action="{{ url_for('pedido_estornar', pid=p.id) }}">
+          <input type="hidden" name="recebimento_id" value="{{ rc.id }}">
+          <input class="campo" name="motivo" placeholder="Motivo (opcional)">
+          <button class="btn btn-cinza" onclick="return confirm('Estornar este recebimento?')">Confirmar estorno</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}<p class="mudo" style="font-size:.88rem">Nenhum recebimento registrado.</p>{% endfor %}
+  </div>
+</section>
+
+<section class="aba-sec" id="aba-execucao" hidden>
+  <div class="cartao">
+    <div class="cab"><h2>Andamento do serviço</h2></div>
+    {% if r.status_operacional == 'cancelado' %}
+    <p style="font-size:.92rem;margin-bottom:12px">Este pedido está cancelado{% if p.motivo_cancelamento %} (motivo: {{ p.motivo_cancelamento }}){% endif %}.</p>
+    <form method="post" action="{{ url_for('pedido_reativar', pid=p.id) }}"><button class="btn" style="width:100%" onclick="return confirm('Reativar este pedido? As parcelas canceladas não voltam: você refaz em “Refazer parcelas”.')">Reativar pedido</button></form>
+    {% else %}
+    <form method="post" action="{{ url_for('pedido_status', pid=p.id) }}" style="display:grid;gap:14px">
+      <div><label class="rot">Status</label>
+        <select class="campo" name="status_operacional">
+          {% for k, v in STATUS_OP.items() if k != 'cancelado' %}<option value="{{ k }}" {{ 'selected' if p.status_operacional == k }}>{{ v[0] }}</option>{% endfor %}
+        </select></div>
+      <div><label class="rot">Previsão de execução</label><input class="campo" type="date" name="data_prevista" value="{{ p.data_prevista or '' }}"></div>
+      <button class="btn">Salvar</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-cinza" style="width:100%;margin-top:10px" href="{{ url_for('agenda_novo', pedido=p.id) }}">{{ ic('calendar', 18) }} Agendar visita / instalação</a>
+    <p class="mudo" style="font-size:.8rem;margin-top:12px">Um serviço pode estar concluído e ainda ter pagamento pendente: o status financeiro é calculado à parte.</p>
+  </div>
+  {% if r.status_operacional != 'cancelado' %}
+  <div class="cartao" style="margin-top:12px">
+    <div class="cab"><h2>Cancelar pedido</h2></div>
+    <p class="mudo" style="font-size:.85rem;margin-bottom:10px">Cancela as parcelas em aberto e as visitas pendentes. O histórico fica guardado. Se já houve recebimento, estorne antes na aba Financeiro.</p>
+    <form method="post" action="{{ url_for('pedido_cancelar', pid=p.id) }}" style="display:grid;gap:10px">
+      <input class="campo" name="motivo" placeholder="Motivo do cancelamento" maxlength="200" required>
+      <button class="btn btn-cinza" style="color:var(--verm)" onclick="return confirm('Cancelar o pedido #{{ p.numero }}?')">Cancelar pedido</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+
+<section class="aba-sec" id="aba-historico" hidden>
+  <div class="cartao">
+    <div class="cab"><h2>Histórico</h2></div>
+    {% for h in historico %}<div class="parc"><b style="font-size:.92rem;font-weight:600">{{ h.texto }}</b><small class="mudo" style="display:block">{{ h.quando }}</small></div>
+    {% else %}<p class="mudo" style="font-size:.88rem">Sem registros.</p>{% endfor %}
+  </div>
+</section>
+
+<script>
+const ABA_INICIAL = {{ aba | tojson }};
+function aba(n) {
+  document.querySelectorAll(".aba-sec").forEach(s => s.hidden = s.id !== "aba-" + n);
+  document.querySelectorAll(".abas button").forEach(b => b.classList.toggle("ativo", b.dataset.aba === n));
+}
+document.querySelectorAll(".abas button").forEach(b => b.onclick = () => aba(b.dataset.aba));
+aba(ABA_INICIAL);
+</script>
+{% endblock %}

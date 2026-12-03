@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% macro n(x) %}{{ '' if x is none else ('%.2f' | format(x | float) | replace('.', ',')) }}{% endmacro %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>Configurações</h1><p class="sub">Tudo o que muda no dia a dia, sem mexer no código.</p></div></div>
+{% if msg %}<div class="{{ 'banner-ok' if ok else 'erro' }}" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+{% if erros %}<div class="erro" style="margin-bottom:12px">{{ erros[0] }}</div>{% endif %}
+
+<div class="abas">
+  {% for k, nome in [('listas', 'Listas'), ('calculadora', 'Calculadora'), ('pagamentos', 'Pagamentos'), ('empresa', 'Empresa e PDF')] %}
+  <a class="{{ 'ativo' if aba == k }}" href="{{ url_for('configuracoes', aba=k) }}">{{ nome }}</a>{% endfor %}
+</div>
+
+{% if aba == 'listas' %}
+<div class="lista-ped" style="align-items:start">
+{% for l in listas %}
+  <div class="cartao" style="margin-bottom:12px">
+    <div class="cab"><h2>{{ l.titulo }}</h2></div>
+    {% if not l.itens %}<p class="mudo" style="font-size:.88rem;margin-bottom:6px">Nenhum item ainda.</p>{% endif %}
+    {% for i in l.itens %}
+    <div class="mov" style="align-items:center">
+      <b style="font-size:.95rem;font-weight:600;{{ '' if i.ativo else 'color:var(--mudo);text-decoration:line-through' }}">{{ i.nome }}</b>
+      <span style="display:flex;gap:6px;flex:none">
+        <form method="post" action="{{ url_for('configuracao_alternar', chave=l.chave, iid=i.id) }}"><button class="btn btn-cinza" style="padding:6px 12px;min-height:34px;font-size:.8rem">{{ 'Desativar' if i.ativo else 'Reativar' }}</button></form>
+        <form method="post" action="{{ url_for('configuracao_excluir', chave=l.chave, iid=i.id) }}"><button class="btn btn-cinza" style="padding:6px 12px;min-height:34px;font-size:.8rem;color:var(--verm)" onclick="return confirm('Excluir “{{ i.nome }}”? Se já foi usado em registros, ele será apenas desativado.')">Excluir</button></form>
+      </span>
+    </div>
+    <details class="acao" style="margin:0 0 8px"><summary>Renomear</summary>
+      <form method="post" action="{{ url_for('configuracao_renomear', chave=l.chave, iid=i.id) }}" style="display:flex;gap:8px;margin-top:8px">
+        <input class="campo" name="nome" value="{{ i.nome }}" maxlength="60" required>
+        <button class="btn" style="flex:none">Salvar</button>
+      </form>
+    </details>
+    {% endfor %}
+    <form method="post" action="{{ url_for('configuracao_nova', chave=l.chave) }}" style="display:flex;gap:8px;margin-top:14px">
+      <input class="campo" name="nome" placeholder="Novo item" maxlength="60" required>
+      <button class="btn" style="flex:none">{{ ic('plus', 18) }}</button>
+    </form>
+  </div>
+{% endfor %}
+</div>
+
+{% elif aba == 'calculadora' %}
+<p class="mudo" style="font-size:.85rem;margin:0 2px 12px">Os valores abaixo são usados na calculadora de orçamentos e no PDF. Mudou aqui, já vale no próximo orçamento.</p>
+
+<div class="cab" style="margin:6px 2px 10px"><h2>Itens e preço por m²</h2></div>
+{% for t in tipos %}
+<div class="cartao" style="margin-bottom:12px">
+<form method="post" action="{{ url_for('config_tipo_salvar', tid=t.id) }}">
+  <div class="cb"><label class="rot">Nome do item {% if not t.ativo %}<span class="tag c-mud">Desativado</span>{% endif %}</label><input class="campo" name="nome" value="{{ t.nome }}" required></div>
+  <div class="gr2 cb">
+    <div><label class="rot">Preço por m² (R$)</label><input class="campo" name="preco_m2" inputmode="decimal" value="{{ n(t.preco_m2) }}" required></div>
+    <div><label class="rot">Preço mínimo final (R$)</label><input class="campo" name="minimo_final" inputmode="decimal" value="{{ n(t.minimo_final) }}" placeholder="sem mínimo"></div>
+  </div>
+  <div class="gr2 cb">
+    <div><label class="rot">Altura padrão (m)</label><input class="campo" name="altura_padrao" inputmode="decimal" value="{{ n(t.altura_padrao) }}" placeholder="não usar"></div>
+    <div><label class="rot">Avisar se passar de (m)</label><input class="campo" name="altura_max" inputmode="decimal" value="{{ n(t.altura_max) }}" placeholder="sem aviso"></div>
+  </div>
+  <div class="cb" style="display:grid;gap:8px">
+    <label class="chip"><input type="checkbox" name="permite_bisote" value="1" {{ 'checked' if t.permite_bisote }}> Permite bisotê</label>
+    <label class="chip"><input type="checkbox" name="permite_cor" value="1" {{ 'checked' if t.permite_cor }}> Permite cor do vidro (fumê, verde…)</label>
+    <label class="chip"><input type="checkbox" name="ativo" value="1" {{ 'checked' if t.ativo }}> Aparece na calculadora</label>
+  </div>
+  <button class="btn" style="width:100%">Salvar “{{ t.nome }}”</button>
+</form>
+<form method="post" action="{{ url_for('config_tipo_excluir', tid=t.id) }}" style="margin-top:10px">
+  <button class="btn btn-cinza" style="width:100%;color:var(--verm)" onclick="return confirm('Excluir “{{ t.nome }}” da calculadora? Orçamentos já feitos não mudam.')">Excluir este item</button>
+</form>
+</div>
+{% else %}<p class="mudo" style="font-size:.88rem">Nenhum item cadastrado.</p>
+{% endfor %}
+
+<details class="cartao acao" style="margin-bottom:18px">
+  <summary style="font-size:1rem">{{ ic('plus', 16) }} Adicionar novo item na calculadora</summary>
+  <form method="post" action="{{ url_for('config_tipo_novo') }}" style="margin-top:14px">
+    <div class="cb"><label class="rot">Nome do item</label><input class="campo" name="nome" placeholder="Ex.: Cortina de vidro" required></div>
+    <div class="gr2 cb">
+      <div><label class="rot">Preço por m² (R$)</label><input class="campo" name="preco_m2" inputmode="decimal" required></div>
+      <div><label class="rot">Preço mínimo final (R$)</label><input class="campo" name="minimo_final" inputmode="decimal" placeholder="opcional"></div>
+    </div>
+    <div class="gr2 cb">
+      <div><label class="rot">Altura padrão (m)</label><input class="campo" name="altura_padrao" inputmode="decimal" placeholder="opcional"></div>
+      <div><label class="rot">Avisar se passar de (m)</label><input class="campo" name="altura_max" inputmode="decimal" placeholder="opcional"></div>
+    </div>
+    <div class="cb" style="display:grid;gap:8px">
+      <label class="chip"><input type="checkbox" name="permite_bisote" value="1"> Permite bisotê</label>
+      <label class="chip"><input type="checkbox" name="permite_cor" value="1" checked> Permite cor do vidro</label>
+    </div>
+    <button class="btn" style="width:100%">Adicionar</button>
+  </form>
+</details>
+
+<div class="cab" style="margin:6px 2px 10px"><h2>Cor do vidro</h2></div>
+<div class="cartao" style="margin-bottom:12px">
+  {% for c in cores %}
+  <form class="mov" method="post" action="{{ url_for('config_cor_salvar', cid=c.id) }}" style="align-items:center;flex-wrap:wrap">
+    {% if c.id == 'incolor' %}<b style="font-size:.95rem">{{ c.nome }}</b><span class="mudo" style="font-size:.82rem">sem acréscimo</span>
+    {% else %}
+    <input class="campo" name="nome" value="{{ c.nome }}" maxlength="40" required style="flex:1;min-width:110px;min-height:38px;padding:6px 10px">
+    <span style="display:flex;gap:8px;align-items:center">
+      <input class="campo" name="adicional_pct" inputmode="decimal" value="{{ n(c.adicional_pct) }}" style="width:84px;min-height:38px;padding:6px 10px"> <span class="mudo">%</span>
+      <label class="chip" style="min-height:38px;padding:0 10px"><input type="checkbox" name="ativo" value="1" {{ 'checked' if c.ativo }}> Ativa</label>
+      <button class="btn btn-cinza" style="padding:6px 14px;min-height:38px;font-size:.8rem">Salvar</button>
+      <button class="btn btn-cinza" form="dc-{{ c.id }}" style="padding:6px 14px;min-height:38px;font-size:.8rem;color:var(--verm)" onclick="return confirm('Excluir a cor {{ c.nome }}?')">Excluir</button>
+    </span>
+    {% endif %}
+  </form>
+  {% if c.id != 'incolor' %}<form id="dc-{{ c.id }}" method="post" action="{{ url_for('config_cor_excluir', cid=c.id) }}"></form>{% endif %}
+  {% endfor %}
+  <form method="post" action="{{ url_for('config_cor_nova') }}" style="display:flex;gap:8px;margin-top:14px">
+    <input class="campo" name="nome" placeholder="Nova cor (ex.: Bronze)" required>
+    <input class="campo" name="adicional_pct" inputmode="decimal" placeholder="% extra" style="width:96px" required>
+    <button class="btn" style="flex:none">{{ ic('plus', 18) }}</button>
+  </form>
+</div>
+
+<div class="cab" style="margin:6px 2px 10px"><h2>Bisotê (só nos itens que permitem)</h2></div>
+<form class="cartao" method="post" action="{{ url_for('config_bisote') }}" style="margin-bottom:12px;display:flex;gap:8px;align-items:end">
+  <div style="flex:1"><label class="rot">Acréscimo do bisotê (%)</label><input class="campo" name="bisote_pct" inputmode="decimal" value="{{ n(conf.bisote_pct) }}" required></div>
+  <button class="btn" style="flex:none">Salvar</button>
+</form>
+
+<div class="cab" style="margin:6px 2px 10px"><h2>Acréscimo sobre o total do orçamento</h2></div>
+<div class="cartao">
+  <p class="mudo" style="font-size:.82rem;margin-bottom:8px">Estas são as opções que aparecem na calculadora. A marcada como padrão já vem selecionada.</p>
+  {% set padrao = (conf.acrescimo_padrao or 10) | float %}
+  {% for a in (conf.acrescimos or [10, 15]) %}
+  {% set v = '%g' | format(a | float) %}
+  <div class="mov" style="align-items:center">
+    <b style="font-size:1rem">{{ v | replace('.', ',') }}% {% if (a | float) == padrao %}<span class="tag c-mar">Padrão</span>{% endif %}</b>
+    <span style="display:flex;gap:6px;flex:none">
+      {% if (a | float) != padrao %}
+      <form method="post" action="{{ url_for('config_acrescimo_padrao', valor=v) }}"><button class="btn btn-cinza" style="padding:6px 12px;min-height:34px;font-size:.8rem">Tornar padrão</button></form>
+      <form method="post" action="{{ url_for('config_acrescimo_excluir', valor=v) }}"><button class="btn btn-cinza" style="padding:6px 12px;min-height:34px;font-size:.8rem;color:var(--verm)" onclick="return confirm('Excluir a opção de {{ v | replace('.', ',') }}%?')">Excluir</button></form>
+      {% endif %}
+    </span>
+  </div>
+  {% endfor %}
+  <form method="post" action="{{ url_for('config_acrescimo_novo') }}" style="display:flex;gap:8px;margin-top:14px">
+    <input class="campo" name="pct" inputmode="decimal" placeholder="Nova opção (%), ex.: 12" required>
+    <button class="btn" style="flex:none">{{ ic('plus', 18) }}</button>
+  </form>
+</div>
+
+{% elif aba == 'pagamentos' %}
+<p class="mudo" style="font-size:.85rem;margin:0 2px 12px">Estas regras valem ao fechar um pedido novo e ao refazer parcelas. Pedidos já fechados não mudam. As formas (Pix, cartão…) ficam na aba Listas; o texto de pagamento do PDF fica em Empresa e PDF.</p>
+<form method="post" action="{{ url_for('config_pagamentos') }}">
+  <div class="cartao" style="margin-bottom:12px">
+    <div class="cab"><h2>Condições de pagamento</h2></div>
+    {% for k, nome in condicoes.items() %}
+    <div class="cb" style="display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--linha,#eee)">
+      <label class="rot">Nome na tela</label>
+      <input class="campo" name="rotulo_{{ k }}" value="{{ regras.rotulos[k] }}" maxlength="40" required>
+      <label class="chip"><input type="checkbox" name="ativa_{{ k }}" value="1" {{ 'checked' if k in regras.condicoes_ativas }}> Disponível ao fechar pedido</label>
+      <label class="chip"><input type="radio" name="condicao_padrao" value="{{ k }}" {{ 'checked' if regras.condicao_padrao == k }}> Já vem marcada no pedido novo</label>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="cartao" style="margin-bottom:12px">
+    <div class="cab"><h2>Valores padrão</h2></div>
+    <div class="cb"><label class="rot">Entrada sugerida (% do total)</label><input class="campo" name="entrada_sugerida_pct" inputmode="numeric" value="{{ regras.entrada_sugerida_pct }}" required></div>
+    <div class="cb"><label class="rot">Dias para vencer o restante (quando não há previsão de execução)</label><input class="campo" name="dias_restante" inputmode="numeric" value="{{ regras.dias_restante }}" required></div>
+    <div class="cb"><label class="rot">Máximo de parcelas</label><input class="campo" name="max_parcelas" inputmode="numeric" value="{{ regras.max_parcelas }}" required></div>
+  </div>
+  <button class="btn" style="width:100%">Salvar regras de pagamento</button>
+</form>
+
+{% else %}
+<form class="cartao" method="post" action="{{ url_for('config_empresa') }}" style="max-width:720px">
+  <div class="cb"><label class="rot">Nome da empresa (aparece no PDF)</label><input class="campo" name="nome" value="{{ emp.nome }}" required></div>
+  <div class="gr2 cb">
+    <div><label class="rot">CNPJ</label><input class="campo" name="cnpj" value="{{ emp.cnpj or '' }}"></div>
+    <div><label class="rot">Telefone</label><input class="campo" name="telefone" inputmode="tel" value="{{ emp.telefone or '' }}"></div>
+  </div>
+  <div class="cb"><label class="rot">Validade do orçamento (dias)</label><input class="campo" name="validade_dias" type="number" inputmode="numeric" min="1" max="365" value="{{ emp.validade_dias }}" required></div>
+  <div class="cab" style="margin-top:6px"><h2>Texto da página 2 do PDF</h2></div>
+  <p class="mudo" style="font-size:.82rem;margin-bottom:10px">Cada seção tem um título e vários tópicos (um por linha). Para destacar algo em negrito, escreva entre dois asteriscos: **assim**.</p>
+  <div id="secoes">
+    {% for titulo, topicos in secoes %}
+    <div class="item sec">
+      <div class="ih"><b>Seção</b><button type="button" class="rem" onclick="this.closest('.sec').remove()">Excluir seção</button></div>
+      <div class="cb"><label class="rot">Título</label><input class="campo" name="sec_titulo" value="{{ titulo }}"></div>
+      <div><label class="rot">Tópicos (um por linha)</label><textarea class="campo" name="sec_topicos" rows="{{ topicos | length + 2 }}">{{ topicos | join('\n') }}</textarea></div>
+    </div>
+    {% endfor %}
+  </div>
+  <button type="button" class="add" id="add-sec" style="margin-bottom:16px">{{ ic('plus', 18) }} Adicionar seção</button>
+  <template id="tpl-sec">
+    <div class="item sec">
+      <div class="ih"><b>Seção</b><button type="button" class="rem" onclick="this.closest('.sec').remove()">Excluir seção</button></div>
+      <div class="cb"><label class="rot">Título</label><input class="campo" name="sec_titulo" placeholder="Ex.: GARANTIA"></div>
+      <div><label class="rot">Tópicos (um por linha)</label><textarea class="campo" name="sec_topicos" rows="3"></textarea></div>
+    </div>
+  </template>
+  <script>document.getElementById("add-sec").onclick = () => document.getElementById("secoes").appendChild(document.getElementById("tpl-sec").content.cloneNode(true));</script>
+  <button class="btn" style="width:100%">Salvar</button>
+</form>
+{% endif %}
+{% endblock %}

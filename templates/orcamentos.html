@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo">
+  <div><h1>Orçamentos</h1><p class="sub">Os 100 mais recentes</p></div>
+  <div class="pg-acoes"><a class="btn" href="{{ url_for('orcamento_novo') }}">{{ ic('plus', 18) }} Novo</a></div>
+</div>
+{% if msg %}<div class="{{ 'banner-ok' if ok else 'erro' }}" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+{% if erro %}<div class="erro" style="margin-bottom:14px">Não foi possível carregar os orçamentos.<br><small>{{ erro }}</small></div>{% endif %}
+{% if not lista and not erro %}<div class="cartao vazio">{{ ic('calculator', 40) }}<p class="mudo">Nenhum orçamento salvo ainda.</p></div>{% endif %}
+<div style="max-width:820px">
+{% for o in lista %}
+<details class="orc">
+  <summary>
+    <div class="t" style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ o.cliente_nome }}</b><small class="mudo">#{{ o.numero }} · {{ o.created_at[:10] | data_br }}</small></div>
+    <span style="text-align:right"><b style="font-weight:700;display:block">{{ o.total | brl }}</b>{% if o.pedido_id %}<span class="tag c-ok">Pedido fechado</span>{% elif o.status == 'recusado' %}<span class="tag c-mud">Recusado</span>{% endif %}</span>
+    <span class="seta-d">{{ ic('chevron', 18) }}</span>
+  </summary>
+  <div class="corpo">
+    {% for it in o.itens %}<div class="res-item"><span>{{ it.descricao }}</span><b>{{ it.valor | brl }}</b></div>{% endfor %}
+    {% set acr = (o.subtotal | float) * (o.acrescimo_pct | float) / 100 %}
+    <div class="res-l s"><span>Subtotal</span><b>{{ o.subtotal | brl }}</b></div>
+    <div class="res-l s"><span>Acréscimo ({{ o.acrescimo_pct | float | round(0) | int }}%)</span><b>{{ acr | brl }}</b></div>
+    {% if (o.total | float) - (o.subtotal | float) - acr > 0.01 %}
+    <div class="res-l s"><span>Ajuste p/ mínimo da sacada</span><b>{{ ((o.total | float) - (o.subtotal | float) - acr) | brl }}</b></div>
+    {% endif %}
+    {% if o.observacoes %}<p class="mudo" style="font-size:.85rem;margin-top:10px">Obs.: {{ o.observacoes }}</p>{% endif %}
+    {% if o.pedido_id %}
+    <a class="btn" style="margin-top:14px;width:100%" href="{{ url_for('pedido_detalhe', pid=o.pedido_id) }}">{{ ic('check', 18) }} Ver pedido</a>
+    {% else %}
+    <a class="btn" style="margin-top:14px;width:100%" href="{{ url_for('pedido_novo', orcamento=o.id) }}">{{ ic('check', 18) }} Fechar pedido</a>
+    {% endif %}
+    <a class="btn btn-cinza" style="margin-top:10px;width:100%" href="{{ url_for('orcamento_salvo_pdf', oid=o.id) }}" target="_blank">{{ ic('note', 18) }} Baixar PDF</a>
+    {% if not o.pedido_id %}
+    {% set editavel = (o.itens | length) > 0 and (o.itens | selectattr('entrada') | list | length) == (o.itens | length) %}
+    {% if editavel %}<a class="btn btn-cinza" style="margin-top:10px;width:100%" href="{{ url_for('orcamento_novo', editar=o.id) }}">{{ ic('edit', 18) }} Editar itens e valores</a>{% endif %}
+    <details class="acao" style="margin-top:10px"><summary>Corrigir nome / observações{% if not editavel %} (orçamento antigo: itens não editáveis){% endif %}</summary>
+      <form method="post" action="{{ url_for('orcamento_dados', oid=o.id) }}" style="display:grid;gap:10px;margin-top:8px">
+        <input class="campo" name="cliente_nome" value="{{ o.cliente_nome }}" required>
+        <textarea class="campo" name="observacoes" rows="2" placeholder="Observações">{{ o.observacoes or '' }}</textarea>
+        <button class="btn">Salvar</button>
+      </form>
+    </details>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <form method="post" action="{{ url_for('orcamento_status', oid=o.id) }}" style="flex:1"><input type="hidden" name="status" value="{{ 'aberto' if o.status == 'recusado' else 'recusado' }}"><button class="btn btn-cinza" style="width:100%">{{ 'Reabrir' if o.status == 'recusado' else 'Marcar como recusado' }}</button></form>
+      <form method="post" action="{{ url_for('orcamento_excluir', oid=o.id) }}" style="flex:1"><button class="btn btn-cinza" style="width:100%;color:var(--verm)" onclick="return confirm('Excluir o orçamento #{{ o.numero }} de {{ o.cliente_nome }}? Não dá para desfazer.')">Excluir</button></form>
+    </div>
+    {% endif %}
+  </div>
+</details>
+{% endfor %}
+</div>
+{% endblock %}

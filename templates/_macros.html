@@ -1,0 +1,7 @@
+{% macro ic(nome, tam=20) -%}
+<svg class="ic" width="{{ tam }}" height="{{ tam }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONES[nome] | safe }}</svg>
+{%- endmacro %}
+
+{% macro pill(mapa, chave) -%}
+{% set r = mapa.get(chave, (chave, 'c-mud')) %}<span class="tag {{ r[1] }}">{{ r[0] }}</span>
+{%- endmacro %}

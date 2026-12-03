@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, pill with context %}
+{% block conteudo %}
+{% set abas = [('visao', 'Visão geral'), ('receber', 'A receber'), ('despesas', 'Despesas'), ('fluxo', 'Fluxo')] %}
+<div class="pg-topo">
+  <div><h1>Financeiro</h1></div>
+  {% if aba == 'despesas' %}<div class="pg-acoes"><a class="btn" href="{{ url_for('despesa_nova') }}">{{ ic('plus', 18) }} Despesa</a></div>{% endif %}
+</div>
+
+{% if msg %}<div class="{{ 'banner-ok' if ok else 'erro' }}" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+{% if erros %}<div class="erro" style="margin-bottom:12px">Não foi possível carregar alguns dados. Verifique a conexão com o banco.<br><small>{{ erros[0] }}</small></div>{% endif %}
+
+<div class="abas">
+  {% for k, nome in abas %}<a class="{{ 'ativo' if aba == k }}" href="{{ url_for('financeiro', aba=k, mes=per.mes if k != 'receber' else None) }}">{{ nome }}</a>{% endfor %}
+</div>
+
+{% if aba in ('visao', 'despesas', 'fluxo') %}
+<div class="mes-nav">
+  <a href="{{ url_for('financeiro', aba=aba, mes=per.ant, st=st or None, cat=cat or None) }}" aria-label="Mês anterior">‹</a>
+  <b>{{ per.rotulo }}</b>
+  <a href="{{ url_for('financeiro', aba=aba, mes=per.prox, st=st or None, cat=cat or None) }}" aria-label="Próximo mês">›</a>
+</div>
+{% endif %}
+
+{% if aba == 'visao' %}
+{% set r = res or {} %}
+<div class="grade">
+  <div class="grade g-hero">
+    <div class="hero">
+      <div>
+        <small>Saldo do período</small>
+        <div class="valor">{{ r.saldo_periodo | brl }}</div>
+        <span class="delta">Caixa acumulado: {{ ((r.saldo_anterior or 0) | float + (r.saldo_periodo or 0) | float) | brl }}</span>
+      </div>
+      <div class="prog">
+        <div class="leg" style="margin:0"><span>Recebido {{ r.recebido | brl }}</span><span>Despesas pagas {{ r.despesas_pagas | brl }}</span></div>
+      </div>
+    </div>
+    <div class="g-kpi">
+      <div class="cartao kpi"><div class="l1">Contratado no mês <span class="i-mar">{{ ic('trend', 20) }}</span></div><b>{{ r.contratado | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">A receber (total) <span class="i-amb">{{ ic('hourglass', 20) }}</span></div><b>{{ r.a_receber | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">Vencido <span class="i-per">{{ ic('alert', 20) }}</span></div><b style="color:{{ 'var(--verm)' if (r.vencido or 0) | float > 0 else 'inherit' }}">{{ r.vencido | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">Despesas a pagar <span class="i-per">{{ ic('receipt', 20) }}</span></div><b>{{ r.despesas_pendentes | brl }}</b></div>
+    </div>
+  </div>
+
+  <div class="grade g-meio">
+    <div class="cartao">
+      <div class="cab"><h2>Entradas e saídas</h2><span class="mudo" style="font-size:.82rem">Últimos 6 meses</span></div>
+      <div class="barras2">
+        {% for b in barras %}
+        <div class="col2 {{ 'atual' if b.atual }}">
+          <div class="par">
+            <i class="b-in" style="height:{{ b.pe }}%" title="Entradas {{ b.entradas | brl }}"></i>
+            <i class="b-out" style="height:{{ b.ps }}%" title="Saídas {{ b.saidas | brl }}"></i>
+          </div>
+          <span class="m">{{ b.mes }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="legenda2"><span><em class="b-in"></em>Entradas</span><span><em class="b-out"></em>Saídas</span></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Próximos vencimentos</h2><a class="ver" href="{{ url_for('financeiro', aba='receber') }}">Ver todos</a></div>
+      <div class="lista">
+        {% for p in proximos %}
+        {% set st2 = SIT.get(p.situacao, (p.situacao, 'c-mud')) %}
+        <div class="it">
+          <div class="t"><b>{{ p.cliente_nome }}</b><small>#{{ p.pedido_numero }} · {{ p.descricao }} · {{ p.vencimento | data_br }}</small></div>
+          <div class="d"><b>{{ p.saldo | brl }}</b><span class="tag {{ st2[1] }}">{{ st2[0] }}</span></div>
+        </div>
+        {% else %}<div class="vazio-l">Nada a receber por enquanto.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif aba == 'receber' %}
+<div class="k3" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+  <div class="cartao"><small>{{ 'Total pago' if sit == 'pagas' else 'Total a receber' }}</small><b>{{ totais.saldo | brl }}</b></div>
+  <div class="cartao"><small>Em atraso</small><b style="color:{{ 'var(--verm)' if totais.vencido > 0 else 'inherit' }}">{{ totais.vencido | brl }}</b></div>
+</div>
+<div class="filtros-seg">
+  {% for k, nome in [('', 'Pendentes'), ('em_atraso', 'Em atraso'), ('a_vencer', 'A vencer'), ('pagas', 'Pagas')] %}
+  <a class="fchip {{ 'ativo' if sit == k }}" href="{{ url_for('financeiro', aba='receber', sit=k or None, q=q or None) }}">{{ nome }}</a>
+  {% endfor %}
+</div>
+<form class="filtros" method="get" style="margin-bottom:12px">
+  <input type="hidden" name="aba" value="receber"><input type="hidden" name="sit" value="{{ sit }}">
+  <div class="busca">{{ ic('search', 18) }}<input class="campo" name="q" value="{{ q }}" placeholder="Buscar cliente" autocomplete="off"></div>
+</form>
+
+<div class="cartao">
+  {% for p in lista %}
+  {% set st2 = SIT.get(p.situacao, (p.situacao, 'c-mud')) %}
+  <div class="parc">
+    <div class="l1">
+      <div><b>{{ p.cliente_nome }}</b><small class="mudo" style="display:block">#{{ p.pedido_numero }} · {{ p.descricao }} · vence {{ p.vencimento | data_br }}</small></div>
+      <div style="text-align:right"><b>{{ (p.valor if p.situacao == 'paga' else p.saldo) | brl }}</b><br><span class="tag {{ st2[1] }}">{{ st2[0] }}</span></div>
+    </div>
+    <details class="acao">
+      <summary>{{ 'Ver pedido' if p.situacao == 'paga' else 'Registrar recebimento' }}</summary>
+      {% if p.situacao != 'paga' %}
+      <form method="post" action="{{ url_for('pedido_receber', pid=p.pedido_id) }}">
+        <input type="hidden" name="voltar" value="financeiro"><input type="hidden" name="sit" value="{{ sit }}"><input type="hidden" name="parcela_id" value="{{ p.id }}">
+        <div class="gr2">
+          <div><label class="rot">Valor recebido (R$)</label><input class="campo" name="valor" inputmode="decimal" value="{{ '%.2f' | format(p.saldo | float) | replace('.', ',') }}"></div>
+          <div><label class="rot">Data</label><input class="campo" type="date" name="data" value="{{ hoje }}"></div>
+        </div>
+        <div><label class="rot">Forma de pagamento</label><select class="campo" name="forma_pagamento_id"><option value="">Selecione</option>{% for f in formas %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></div>
+        <button class="btn">Registrar recebimento</button>
+      </form>
+      {% endif %}
+      <a class="btn btn-cinza" style="margin-top:10px;width:100%" href="{{ url_for('pedido_detalhe', pid=p.pedido_id, aba='financeiro') }}">Abrir pedido #{{ p.pedido_numero }}</a>
+    </details>
+  </div>
+  {% else %}<p class="mudo" style="font-size:.9rem;text-align:center;padding:16px 0">{{ 'Nenhuma conta encontrada.' if (q or sit) else 'Nenhuma conta pendente. Tudo recebido!' }}</p>{% endfor %}
+</div>
+
+{% elif aba == 'despesas' %}
+<div class="k3" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+  <div class="cartao"><small>Pagas no mês</small><b>{{ totais.pagas | brl }}</b></div>
+  <div class="cartao"><small>A pagar</small><b style="color:{{ 'var(--verm)' if totais.pendentes | float > 0 else 'inherit' }}">{{ totais.pendentes | brl }}</b></div>
+</div>
+<div class="filtros-seg">
+  {% for k, nome in [('', 'Todas'), ('pendente', 'A pagar'), ('paga', 'Pagas'), ('cancelada', 'Canceladas')] %}
+  <a class="fchip {{ 'ativo' if st == k }}" href="{{ url_for('financeiro', aba='despesas', mes=per.mes, st=k or None) }}">{{ nome }}</a>
+  {% endfor %}
+</div>
+<div class="cartao">
+  {% for d in lista %}
+  {% set sd = SIT_D.get(d.status, (d.status, 'c-mud')) %}
+  <div class="parc">
+    <div class="l1">
+      <div><b {% if d.status == 'cancelada' %}style="text-decoration:line-through;color:var(--mudo)"{% endif %}>{{ d.descricao }}</b>
+        <small class="mudo" style="display:block">{{ d.categoria.nome if d.categoria else '—' }}{% if d.fornecedor %} · {{ d.fornecedor }}{% endif %} · {{ d.data_despesa | data_br }}{% if d.recorrente %} · mensal{% endif %}</small></div>
+      <div style="text-align:right"><b>{{ d.valor | brl }}</b><br><span class="tag {{ sd[1] }}">{{ sd[0] }}</span></div>
+    </div>
+    {% if d.status == 'paga' %}<small class="mudo" style="display:block;margin-top:4px">Paga em {{ d.data_pagamento | data_br }}{% if d.forma %} · {{ d.forma.nome }}{% endif %}</small>{% endif %}
+    {% if d.status == 'cancelada' and d.motivo_cancelamento %}<small class="mudo" style="display:block;margin-top:4px">Motivo: {{ d.motivo_cancelamento }}</small>{% endif %}
+    {% if d.status != 'cancelada' %}
+    <details class="acao">
+      <summary>Opções</summary>
+      {% if d.status == 'pendente' %}
+      <form method="post" action="{{ url_for('despesa_pagar', did=d.id) }}">
+        <div class="gr2">
+          <div><label class="rot">Data do pagamento</label><input class="campo" type="date" name="data_pagamento" value="{{ hoje }}"></div>
+          <div><label class="rot">Forma</label><select class="campo" name="forma_pagamento_id"><option value="">Selecione</option>{% for f in formas %}<option value="{{ f.id }}">{{ f.nome }}</option>{% endfor %}</select></div>
+        </div>
+        <button class="btn">Marcar como paga</button>
+      </form>
+      {% endif %}
+      <a class="btn btn-cinza" style="width:100%" href="{{ url_for('despesa_editar', did=d.id) }}">{{ ic('edit', 18) }} Editar</a>
+      <form method="post" action="{{ url_for('despesa_cancelar', did=d.id) }}">
+        <input class="campo" name="motivo" placeholder="Motivo do cancelamento (opcional)">
+        <button class="btn btn-cinza" style="color:var(--verm)" onclick="return confirm('Cancelar esta despesa? O registro continua no histórico.')">Cancelar despesa</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% else %}<p class="mudo" style="font-size:.9rem;text-align:center;padding:16px 0">Nenhuma despesa neste período.</p>{% endfor %}
+</div>
+
+{% else %}
+{% set r = res or {} %}
+{% set entradas = namespace(v=0.0) %}{% set saidas = namespace(v=0.0) %}
+{% for m in lista %}{% if m.tipo == 'entrada' %}{% set entradas.v = entradas.v + (m.valor | float) %}{% else %}{% set saidas.v = saidas.v + (m.valor | float) %}{% endif %}{% endfor %}
+<div class="k3" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+  <div class="cartao"><small>Saldo anterior</small><b>{{ r.saldo_anterior | brl }}</b></div>
+  <div class="cartao"><small>Saldo final</small><b>{{ ((r.saldo_anterior or 0) | float + (r.saldo_periodo or 0) | float) | brl }}</b></div>
+  <div class="cartao"><small>Entradas</small><b style="color:var(--verde)">{{ entradas.v | brl }}</b></div>
+  <div class="cartao"><small>Saídas</small><b style="color:var(--verm)">{{ saidas.v | brl }}</b></div>
+</div>
+<form class="filtros" method="get" style="margin-bottom:12px">
+  <input type="hidden" name="aba" value="fluxo"><input type="hidden" name="mes" value="{{ per.mes }}">
+  <select class="campo" name="cat" onchange="this.form.submit()">
+    <option value="">Todas as categorias</option>
+    {% for c in cats %}<option value="{{ c }}" {{ 'selected' if cat == c }}>{{ c }}</option>{% endfor %}
+  </select>
+</form>
+<div class="cartao">
+  {% for m in lista %}
+  <div class="mov">
+    <div class="t"><b>{{ m.descricao }}</b><small class="mudo" style="display:block">{{ m.data | data_br }} · {{ m.categoria }}{% if m.forma_pagamento %} · {{ m.forma_pagamento }}{% endif %}</small></div>
+    <div style="text-align:right;flex:none"><b style="color:{{ 'var(--verde)' if m.tipo == 'entrada' else 'var(--verm)' }}">{{ '+' if m.tipo == 'entrada' else '−' }} {{ m.valor | brl }}</b>
+      <small class="mudo" style="display:block">Saldo {{ m.saldo_acumulado | brl }}</small></div>
+  </div>
+  {% else %}<p class="mudo" style="font-size:.9rem;text-align:center;padding:16px 0">Nenhuma movimentação neste período.</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

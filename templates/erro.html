@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>Ops</h1></div></div>
+<div class="cartao vazio">
+  {{ ic('alert', 40) }}
+  <h2 style="font-size:1.1rem;font-weight:700">Não foi possível continuar</h2>
+  <p class="mudo" style="max-width:460px;margin:8px auto 0;font-size:.92rem">{{ msg }}</p>
+</div>
+{% endblock %}

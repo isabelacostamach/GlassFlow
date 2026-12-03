@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>Editar pedido #{{ p.numero }}</h1><p class="sub">Corrija os dados do cliente e do serviço. Valores e parcelas ficam em “Refazer parcelas”.</p></div></div>
+{% if erro %}<div class="erro" style="margin-bottom:12px">{{ erro }}</div>{% endif %}
+<form method="post" style="display:grid;gap:12px">
+  <div class="cartao">
+    <div class="cab"><h2>Cliente</h2></div>
+    <div class="cb"><label class="rot">Nome</label><input class="campo" name="cliente_nome" value="{{ v.get('cliente_nome', '') }}" required></div>
+    <div class="cb"><label class="rot">Telefone</label><input class="campo" name="cliente_telefone" inputmode="tel" value="{{ v.get('cliente_telefone', '') }}"></div>
+  </div>
+  <div class="cartao">
+    <div class="cab"><h2>Serviço</h2></div>
+    <div class="cb"><label class="rot">Tipo de serviço</label>
+      <select class="campo" name="tipo_servico_id"><option value="">Selecione</option>
+        {% for t in tipos %}<option value="{{ t.id }}" {{ 'selected' if v.get('tipo_servico_id') == t.id }}>{{ t.nome }}</option>{% endfor %}
+      </select></div>
+    <div class="cb"><label class="rot">Descrição</label><textarea class="campo" name="descricao" rows="3">{{ v.get('descricao', '') }}</textarea></div>
+    <div class="cb"><label class="rot">Endereço do serviço</label><input class="campo" name="endereco_servico" value="{{ v.get('endereco_servico', '') }}"></div>
+    <div class="gr2 cb">
+      <div><label class="rot">Data do fechamento</label><input class="campo" type="date" name="data_fechamento" value="{{ v.get('data_fechamento', '') }}" required></div>
+      <div><label class="rot">Previsão de execução</label><input class="campo" type="date" name="data_prevista" value="{{ v.get('data_prevista', '') }}"></div>
+    </div>
+    <div class="cb"><label class="rot">Observações</label><textarea class="campo" name="observacoes" rows="2">{{ v.get('observacoes', '') }}</textarea></div>
+  </div>
+  <button class="btn" style="width:100%">{{ ic('check', 18) }} Salvar alterações</button>
+  <a class="btn btn-cinza" style="width:100%" href="{{ url_for('pedido_detalhe', pid=p.id) }}">Voltar sem salvar</a>
+</form>
+{% endblock %}

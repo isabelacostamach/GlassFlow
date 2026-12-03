@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>{{ 'Editar compromisso' if editando else 'Novo compromisso' }}</h1></div></div>
+{% if erro %}<div class="erro" style="margin-bottom:12px">{{ erro }}</div>{% endif %}
+
+<form method="post" autocomplete="off" style="max-width:640px">
+  <div class="cartao">
+    <div class="gr2 cb">
+      <div><label class="rot">Tipo</label>
+        <select class="campo" name="tipo" required>
+          {% for k, nome in TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if v.get('tipo') == k }}>{{ nome }}</option>{% endfor %}
+        </select></div>
+      <div><label class="rot">Data</label><input class="campo" type="date" name="data" value="{{ v.get('data', '') }}" required></div>
+    </div>
+    <div class="gr2 cb">
+      <div><label class="rot">Início (opcional)</label><input class="campo" type="time" name="hora_inicio" value="{{ v.get('hora_inicio', '') }}"></div>
+      <div><label class="rot">Término (opcional)</label><input class="campo" type="time" name="hora_fim" value="{{ v.get('hora_fim', '') }}"></div>
+    </div>
+
+    <div class="cb"><label class="rot">Pedido (opcional)</label>
+      <select class="campo" name="pedido_id"><option value="">Sem pedido</option>
+        {% for p in pedidos %}<option value="{{ p.id }}" {{ 'selected' if v.get('pedido_id') == p.id }}>#{{ p.numero }} · {{ p.cliente_nome }}</option>{% endfor %}
+      </select></div>
+    <div class="cb"><label class="rot">Cliente</label><input class="campo" name="cliente_nome" value="{{ v.get('cliente_nome') or '' }}" placeholder="Se escolheu um pedido, pode deixar em branco"></div>
+    <div class="cb"><label class="rot">Título (opcional)</label><input class="campo" name="titulo" value="{{ v.get('titulo') or '' }}" placeholder="Ex.: Reunião com arquiteto"></div>
+    <div class="cb"><label class="rot">Endereço</label><input class="campo" name="endereco" value="{{ v.get('endereco') or '' }}" placeholder="Rua, número, bairro"></div>
+
+    {% if tecnicos %}
+    <div class="cb"><label class="rot">Responsável</label>
+      <select class="campo" name="tecnico_id"><option value="">—</option>
+        {% for t in tecnicos %}<option value="{{ t.id }}" {{ 'selected' if v.get('tecnico_id') == t.id }}>{{ t.nome }}</option>{% endfor %}
+      </select></div>
+    {% endif %}
+    {% if editando %}
+    <div class="cb"><label class="rot">Status</label>
+      <select class="campo" name="status">
+        {% for k, s in SIT.items() %}<option value="{{ k }}" {{ 'selected' if v.get('status') == k }}>{{ s[0] }}</option>{% endfor %}
+      </select></div>
+    {% endif %}
+    <div class="cb"><label class="rot">Observações</label><textarea class="campo" name="observacoes" rows="3">{{ v.get('observacoes') or '' }}</textarea></div>
+
+    <button class="btn" style="width:100%">{{ ic('check', 18) }} Salvar</button>
+    <a class="btn btn-cinza" style="width:100%;margin-top:10px" href="{{ url_for('agenda', aba='lista', mes=(v.get('data') or '')[:7] or None) }}">Cancelar</a>
+  </div>
+</form>
+
+{% if editando %}
+<form method="post" action="{{ url_for('agenda_excluir', aid=v.id) }}" style="max-width:640px;margin-top:14px"
+      onsubmit="return confirm('Excluir este compromisso? Para só desmarcar, mude o status para Cancelado.')">
+  <button class="btn btn-claro" style="width:100%;color:var(--verm)">Excluir compromisso</button>
+</form>
+{% endif %}
+{% endblock %}

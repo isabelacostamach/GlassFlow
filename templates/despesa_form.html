@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>{{ 'Editar despesa' if editando else 'Nova despesa' }}</h1></div></div>
+{% if erro %}<div class="erro" style="margin-bottom:12px">{{ erro }}</div>{% endif %}
+
+<form method="post" id="form" autocomplete="off" style="max-width:640px">
+  <div class="cartao">
+    <div class="cb"><label class="rot">Descrição</label><input class="campo" name="descricao" value="{{ v.get('descricao', '') }}" required placeholder="Ex.: Vidro temperado 8mm"></div>
+    <div class="gr2 cb">
+      <div><label class="rot">Categoria</label>
+        <select class="campo" name="categoria_id" required><option value="">Selecione</option>
+          {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if v.get('categoria_id') == c.id }}>{{ c.nome }}</option>{% endfor %}
+        </select></div>
+      <div><label class="rot">Valor (R$)</label><input class="campo" name="valor" inputmode="decimal" value="{{ v.get('valor', '') | string | replace('.', ',') if v.get('valor') else '' }}" required placeholder="0,00"></div>
+    </div>
+    <div class="gr2 cb">
+      <div><label class="rot">Data da despesa</label><input class="campo" type="date" name="data_despesa" value="{{ v.get('data_despesa', '') }}"></div>
+      <div><label class="rot">Fornecedor (opcional)</label><input class="campo" name="fornecedor" value="{{ v.get('fornecedor') or '' }}"></div>
+    </div>
+
+    {% if not editando %}
+    <label class="rot">Situação</label>
+    <div class="seg cb">
+      <label><input type="radio" name="situacao" value="paga" {{ 'checked' if v.get('situacao', 'paga') == 'paga' }}><span>Já paguei</span></label>
+      <label><input type="radio" name="situacao" value="pendente" {{ 'checked' if v.get('situacao') == 'pendente' }}><span>A pagar</span></label>
+    </div>
+    {% endif %}
+
+    <div class="gr2 cb" id="g-pagto">
+      {% if not editando %}<div><label class="rot">Data do pagamento</label><input class="campo" type="date" name="data_pagamento" value="{{ v.get('data_pagamento') or '' }}"></div>{% endif %}
+      <div><label class="rot">Forma de pagamento</label>
+        <select class="campo" name="forma_pagamento_id"><option value="">Selecione</option>
+          {% for f in formas %}<option value="{{ f.id }}" {{ 'selected' if v.get('forma_pagamento_id') == f.id }}>{{ f.nome }}</option>{% endfor %}
+        </select></div>
+    </div>
+
+    {% if not editando %}
+    <label class="chip cb"><input type="checkbox" name="recorrente" value="1" {{ 'checked' if v.get('recorrente') }}> Despesa recorrente (mensal)</label>
+    <div id="g-rec" class="cb"><label class="rot">Repetir por quantos meses (contando este)?</label><input class="campo" name="repetir" type="number" inputmode="numeric" min="2" max="24" value="{{ v.get('repetir', '12') }}">
+      <p class="mudo" style="font-size:.78rem;margin-top:6px">Os meses seguintes ficam registrados como "A pagar".</p></div>
+    {% endif %}
+
+    <div class="cb"><label class="rot">Observações</label><textarea class="campo" name="observacoes" rows="2">{{ v.get('observacoes') or '' }}</textarea></div>
+    <button class="btn" style="width:100%">{{ ic('check', 18) }} Salvar</button>
+    <a class="btn btn-cinza" style="width:100%;margin-top:10px" href="{{ url_for('financeiro', aba='despesas') }}">Cancelar</a>
+  </div>
+</form>
+<script>
+const F = document.getElementById("form");
+function mostrar() {
+  const pg = F.querySelector("input[name=situacao]:checked");
+  const g = document.getElementById("g-pagto"), dp = F.querySelector("[name=data_pagamento]");
+  if (pg && dp) { dp.parentElement.style.display = pg.value === "paga" ? "block" : "none"; }
+  const rec = F.querySelector("[name=recorrente]"), gr = document.getElementById("g-rec");
+  if (rec && gr) gr.style.display = rec.checked ? "block" : "none";
+}
+F.addEventListener("change", mostrar); mostrar();
+</script>
+{% endblock %}

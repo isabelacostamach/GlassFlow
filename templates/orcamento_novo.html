@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo">
+  <div>
+    <h1>Orçamento</h1>
+    <p class="sub">Medidas em metros. Pode usar vírgula ou ponto.</p>
+  </div>
+  <div class="pg-acoes"><a class="btn btn-cinza" href="{{ url_for('orcamentos') }}">{{ ic('list', 18) }} Salvos</a>
+  </div>
+</div>
+
+{% if edicao %}<div class="aviso" style="margin-bottom:12px">Editando o orçamento <b>#{{ edicao.numero }}</b>. Ao salvar, os valores são recalculados com os <b>preços de hoje</b>. <a href="{{ url_for('orcamentos') }}" style="color:var(--azul)">Cancelar edição</a></div>{% endif %}
+<div class="g-calc">
+  <div style="display:grid;gap:14px">
+    <div class="cartao">
+      <div style="margin-bottom:16px"><label class="rot" for="cliente">Cliente</label><input id="cliente" class="campo"
+          placeholder="Nome do cliente" autocomplete="off"></div>
+      <label class="rot">Acréscimo sobre o total</label>
+      <div class="seg">
+        {% for a in acrescimos %}
+        <label><input type="radio" name="acr" value="{{ a }}" {{ 'checked' if a==acr_padrao }}><span>{{ a
+            }}%</span></label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab">
+        <h2>Itens</h2>
+      </div>
+      <div id="itens"></div>
+      <button type="button" class="add" id="add">{{ ic('plus', 18) }} Adicionar item</button>
+      <div style="margin-top:18px"><label class="rot" for="obs">Observações (opcional)</label><textarea id="obs"
+          class="campo" rows="2"></textarea></div>
+    </div>
+  </div>
+
+  <div class="cartao resumo">
+    <div class="cab">
+      <h2>Resumo</h2>
+    </div>
+    <div id="res">
+      <p class="mudo" style="font-size:.88rem">Preencha as medidas para ver o valor.</p>
+    </div>
+    <div class="res-total"><span>Total</span><b id="total">R$ 0,00</b></div>
+    <div id="msg" style="margin-top:12px"></div>
+    <button class="btn btn-salvar-d" id="salvar" disabled>Salvar orçamento</button>
+    <button class="btn btn-cinza btn-pdf-d" id="pdf" disabled>{{ ic('note', 18) }} Gerar PDF</button>
+  </div>
+</div>
+
+<div class="barra-total">
+  <div><small>Total</small><b id="total2">R$ 0,00</b></div>
+  <div class="bt-acoes">
+    <button class="btn btn-contorno" id="pdf2" disabled>PDF</button>
+    <button class="btn" id="salvar2" disabled>Salvar</button>
+  </div>
+</div>
+
+<form id="fpdf" method="post" action="{{ url_for('orcamento_pdf') }}" target="_blank" style="display:none"><input
+    type="hidden" name="payload" id="payload"></form>
+
+<script>
+  const EDICAO = {{ edicao | tojson }};
+  const TIPOS = {{ tipos | tojson }};
+  const CORES = {{ cores | tojson }};
+  const $ = (s, r = document) => r.querySelector(s);
+  const brl = n => Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const opt = l => l.map(x => `<option value="${x.id}">${x.nome}</option>`).join("");
+  const X = '';
+
+  function novaLinha() {
+    const d = document.createElement("div");
+    d.className = "item";
+    d.innerHTML = `
+    <div class="ih"><b class="n"></b><button type="button" class="rem">Remover</button></div>
+    <div class="gr">
+      <div class="todo"><label class="rot">Tipo</label><select class="campo f-tipo">${opt(TIPOS)}</select></div>
+      <div class="todo">
+        <label class="rot">Nome exibido no orçamento (opcional)</label>
+        <input class="campo f-nome-exibido" placeholder="Ex.: Porta da sala" autocomplete="off">
+      </div>
+      <div><label class="rot">Largura (m)</label><input class="campo f-larg" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div><label class="rot">Altura (m)</label><input class="campo f-alt" inputmode="decimal" autocomplete="off"></div>
+      <div><label class="rot">Quantidade</label><input class="campo f-qtd" type="number" inputmode="numeric" min="1" value="1"></div>
+      <div>
+        <div class="f-cor-w"><label class="rot">Vidro</label><select class="campo f-cor">${opt(CORES)}</select></div>
+        <div class="f-bis-w"><label class="rot">Acabamento</label><label class="chip"><input type="checkbox" class="f-bis"> Bisotê +25%</label></div>
+      </div>
+    </div>
+    <div class="f-av"></div>
+    <div class="valor"><span>Valor do item</span><b class="f-valor">—</b></div>`;
+    $(".rem", d).onclick = () => { d.remove(); numerar(); calcular(); };
+    $(".f-tipo", d).onchange = () => ajustar(d);
+    ajustar(d);
+    $("#itens").appendChild(d);
+    numerar();
+  }
+
+  function numerar() {
+    document.querySelectorAll(".item").forEach((d, i) => { $(".n", d).textContent = "Item " + (i + 1); });
+    document.querySelectorAll(".item .rem").forEach(b => b.style.visibility = document.querySelectorAll(".item").length > 1 ? "visible" : "hidden");
+  }
+
+  function ajustar(d) {
+    const t = TIPOS.find(x => x.id === $(".f-tipo", d).value);
+    $(".f-alt", d).placeholder = t.altura_padrao || "0,00";
+    $(".f-bis-w", d).style.display = t.bisote ? "block" : "none";
+    $(".f-cor-w", d).style.display = t.cor ? "block" : "none";
+    if (!t.bisote) $(".f-bis", d).checked = false;
+    if (!t.cor) $(".f-cor", d).value = "incolor";
+  }
+
+  function coletar() {
+    return [...document.querySelectorAll(".item")].map(d => ({
+      tipo: $(".f-tipo", d).value,
+      nome_exibido: $(".f-nome-exibido", d).value.trim(),
+      largura: $(".f-larg", d).value,
+      altura: $(".f-alt", d).value,
+      qtd: $(".f-qtd", d).value,
+      cor: $(".f-cor", d).value,
+      bisote: $(".f-bis", d).checked,
+    }));
+  }
+  const acrescimo = () => document.querySelector("input[name=acr]:checked").value;
+
+  let timer;
+  function calcular() { clearTimeout(timer); timer = setTimeout(rodar, 220); }
+
+  async function rodar() {
+    const r = await fetch("/api/orcamento/calcular", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itens: coletar(), tecnico: false, acrescimo: acrescimo() })
+    });
+    if (!r.ok) return;
+    desenhar(await r.json());
+  }
+
+  function linha(classe, esq, dir) {
+    const l = document.createElement("div"); l.className = "res-l " + classe;
+    const a = document.createElement("span"); a.textContent = esq;
+    const b = document.createElement("b"); b.textContent = dir;
+    l.appendChild(a); l.appendChild(b); return l;
+  }
+
+  function desenhar(r) {
+    const cards = document.querySelectorAll(".item");
+    const box = $("#res"); box.textContent = "";
+    r.itens.forEach(it => {
+      const card = cards[it.indice]; if (!card) return;
+      const rodape = $(".valor", card), av = $(".f-av", card), val = $(".f-valor", card);
+      av.textContent = ""; rodape.classList.remove("err");
+      if (it.erro) {
+        const vazio = !$(".f-larg", card).value.trim();
+        val.textContent = vazio ? "Preencha as medidas" : it.erro;
+        if (!vazio) rodape.classList.add("err");
+      } else {
+        val.textContent = brl(it.valor);
+        it.avisos.forEach(a => { const d = document.createElement("div"); d.className = "aviso"; d.textContent = a; av.appendChild(d); });
+        box.appendChild(linha("", it.descricao, brl(it.valor)));
+      }
+    });
+    if (!box.children.length) {
+      const p = document.createElement("p"); p.className = "mudo"; p.style.fontSize = ".88rem";
+      p.textContent = "Preencha as medidas para ver o valor."; box.appendChild(p);
+    } else {
+      box.appendChild(linha("s", "Subtotal", brl(r.subtotal)));
+      box.appendChild(linha("s", `Acréscimo (${Number(r.acrescimo_pct)}%)`, brl(r.acrescimo_valor)));
+      if (Number(r.ajuste_minimo) > 0) box.appendChild(linha("s", "Ajuste p/ mínimo da sacada", brl(r.ajuste_minimo)));
+    }
+    $("#total").textContent = brl(r.total); $("#total2").textContent = brl(r.total);
+    const off = r.tem_erros || !r.itens.some(i => !i.erro);
+    ["#salvar", "#salvar2", "#pdf", "#pdf2"].forEach(b => $(b).disabled = off);
+  }
+
+  function aviso(texto) {
+    const msg = $("#msg"); msg.textContent = "";
+    const e = document.createElement("div"); e.className = "erro"; e.textContent = texto; msg.appendChild(e);
+    msg.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function gerarPdf() {
+    const cli = $("#cliente").value.trim();
+    if (!cli) { aviso("Informe o nome do cliente para gerar o PDF."); $("#cliente").focus(); return; }
+    $("#payload").value = JSON.stringify({ cliente: cli, itens: coletar(), acrescimo: acrescimo() });
+    $("#fpdf").submit();
+  }
+
+  async function salvar() {
+    const msg = $("#msg"); msg.textContent = "";
+    ["#salvar", "#salvar2"].forEach(s => $(s).disabled = true);
+    const r = await fetch("/api/orcamento/salvar", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: EDICAO ? EDICAO.id : undefined, cliente: $("#cliente").value, observacoes: $("#obs").value, itens: coletar(), acrescimo: acrescimo() })
+    });
+    const j = await r.json();
+    if (j.ok) { location.href = "{{ url_for('orcamentos') }}"; return; }
+    const e = document.createElement("div"); e.className = "erro"; e.textContent = j.erro || "Erro ao salvar."; msg.appendChild(e);
+    msg.scrollIntoView({ behavior: "smooth", block: "center" });
+    ["#salvar", "#salvar2"].forEach(s => $(s).disabled = false);
+  }
+
+  $("#add").onclick = () => { novaLinha(); calcular(); };
+  $("#salvar").onclick = salvar; $("#salvar2").onclick = salvar;
+  $("#pdf").onclick = gerarPdf; $("#pdf2").onclick = gerarPdf;
+  document.addEventListener("input", calcular);
+  document.addEventListener("change", calcular);
+  function iniciarEdicao() {
+    $("#cliente").value = EDICAO.cliente; $("#obs").value = EDICAO.obs;
+    const r = [...document.querySelectorAll("input[name=acr]")].find(x => Number(x.value) === EDICAO.acrescimo);
+    if (r) r.checked = true;
+    EDICAO.itens.forEach(e => {
+      novaLinha();
+      const d = [...document.querySelectorAll(".item")].pop();
+      if (TIPOS.some(t => t.id === e.tipo)) $(".f-tipo", d).value = e.tipo;
+      ajustar(d);
+      $(".f-nome-exibido", d).value = e.nome_exibido || "";
+      $(".f-larg", d).value = e.largura ?? ""; $(".f-alt", d).value = e.altura ?? ""; $(".f-qtd", d).value = e.qtd || 1;
+      if (CORES.some(c => c.id === e.cor)) $(".f-cor", d).value = e.cor;
+      $(".f-bis", d).checked = !!e.bisote && $(".f-bis-w", d).style.display !== "none";
+    });
+  }
+  if (EDICAO) iniciarEdicao(); else novaLinha();
+  calcular();
+</script>
+{% endblock %}

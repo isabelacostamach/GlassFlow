@@ -1,0 +1,30 @@
+<svg width="1280" height="320" viewBox="0 0 1280 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GlassFlow">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EAF4FF"/>
+      <stop offset="0.55" stop-color="#DDF6F6"/>
+      <stop offset="1" stop-color="#C9E3FF"/>
+    </linearGradient>
+    <radialGradient id="g1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1080 40) rotate(90) scale(320 420)">
+      <stop stop-color="#0084FF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#0084FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 330) rotate(90) scale(260 380)">
+      <stop stop-color="#00E0D5" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#00E0D5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="320" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="28" fill="url(#g1)"/>
+  <rect width="1280" height="320" rx="28" fill="url(#g2)"/>
+  <g transform="translate(330 70) scale(0.66)">
+    <rect width="98.818" height="97.5572" rx="10" transform="matrix(0.711315 0.702873 -0.680505 0.732744 138.388 140)" fill="#00E0D5"/>
+    <rect width="98.818" height="97.5572" rx="10" transform="matrix(0.711315 0.702873 -0.680505 0.732744 207.388 70)" fill="#002481"/>
+    <rect width="98.818" height="97.5572" rx="10" transform="matrix(0.711315 0.702873 -0.680505 0.732744 66.3881 71)" fill="#C3C2CF" fill-opacity="0.6"/>
+    <rect width="98.818" height="97.5572" rx="10" transform="matrix(0.711315 0.702873 -0.680505 0.732744 135.388 0)" fill="#0084FF"/>
+    <rect width="137.207" height="137.255" rx="10" transform="matrix(0.711315 0.702873 -0.680505 0.732744 138.403 40)" fill="white" fill-opacity="0.56"/>
+    <path d="M170 140.87C147.105 146.821 147.665 157.304 142.514 171C135.966 153.47 134.3 146.348 111 140.87C136.526 133.856 133.867 132.436 141.479 108C147.72 132.05 145.985 133.31 170 140.87Z" fill="#002481"/>
+  </g>
+  <text x="560" y="165" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="84" font-weight="300" letter-spacing="-1.5" fill="#002481">GlassFlow</text>
+  <text x="564" y="212" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" letter-spacing="0.4" fill="#41557F">Gestão para vidraçarias, do orçamento ao caixa</text>
+</svg>

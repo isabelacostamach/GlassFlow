@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>Refazer parcelas · pedido #{{ p.numero }}</h1><p class="sub">Mude o valor, o desconto ou a forma de pagar o que ainda falta.</p></div></div>
+{% if erro %}<div class="erro" style="margin-bottom:12px">{{ erro }}</div>{% endif %}
+
+<div class="cartao" style="margin-bottom:12px">
+  <div class="cab"><h2>Situação agora</h2></div>
+  <div class="info-l"><span>Total do pedido</span><b>{{ r.valor_total | brl }}</b></div>
+  <div class="info-l"><span>Já recebido</span><b style="color:var(--verde)">{{ r.valor_recebido | brl }}</b></div>
+  <div class="info-l" style="border:0"><span>Falta receber</span><b>{{ r.saldo_pendente | brl }}</b></div>
+  {% for pa in ativas %}
+  <div class="res-item"><span>{{ pa.descricao }} · vence {{ pa.vencimento | data_br }}{% if pa in travadas %} <span class="mudo">(já tem pagamento, não muda)</span>{% else %} <span class="mudo">(será cancelada e refeita)</span>{% endif %}</span><b>{{ pa.valor | brl }}</b></div>
+  {% endfor %}
+</div>
+
+<form method="post" style="display:grid;gap:12px">
+  <div class="cartao">
+    <div class="cab"><h2>Novos valores</h2></div>
+    <div class="gr2 cb">
+      <div><label class="rot">Valor total (R$)</label><input class="campo" name="valor_bruto" inputmode="decimal" value="{{ v.get('valor_bruto', '') }}" required></div>
+      <div><label class="rot">Desconto (R$)</label><input class="campo" name="desconto" inputmode="decimal" value="{{ v.get('desconto', '') }}" placeholder="0,00"></div>
+    </div>
+  </div>
+  <div class="cartao">
+    <div class="cab"><h2>Como pagar o que falta</h2></div>
+    <div class="seg seg3 cb">
+      {% for k, nome in condicoes.items() %}
+      <label><input type="radio" name="condicao_pagamento" value="{{ k }}" {{ 'checked' if v.get('condicao_pagamento') == k }}><span>{{ nome }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="gr2 cb">
+      <div><label class="rot">Entrada (R$) — se houver</label><input class="campo" name="entrada" inputmode="decimal" value="{{ v.get('entrada', '') }}" placeholder="0,00"></div>
+      <div><label class="rot">Nº de parcelas (só “Parcelado”, 2 a {{ regras.max_parcelas }})</label><input class="campo" name="n_parcelas" type="number" min="2" max="{{ regras.max_parcelas }}" value="{{ v.get('n_parcelas', '2') }}"></div>
+    </div>
+    <div class="gr2 cb">
+      <div><label class="rot">1º vencimento (só “Parcelado”)</label><input class="campo" type="date" name="primeiro_vencimento" value="{{ v.get('primeiro_vencimento', '') }}"></div>
+      <div><label class="rot">Vencimento do restante / previsão</label><input class="campo" type="date" name="data_prevista" value="{{ v.get('data_prevista', '') }}"></div>
+    </div>
+  </div>
+
+  {% if previa %}
+  <div class="cartao">
+    <div class="cab"><h2>Confira antes de confirmar</h2></div>
+    <p class="mudo" style="font-size:.85rem;margin-bottom:8px">Novo total: <b>{{ previa.total | brl }}</b>. Estas parcelas vão substituir as marcadas como “será cancelada e refeita”:</p>
+    {% for x in previa.novas %}<div class="res-item"><span>{{ x.descricao }} · vence {{ x.vencimento | data_br }}</span><b>{{ x.valor | brl }}</b></div>
+    {% else %}<p class="mudo" style="font-size:.88rem">Nenhuma parcela nova: o que já foi pago cobre o total.</p>{% endfor %}
+    <button class="btn" style="width:100%;margin-top:14px" name="confirmar" value="1">{{ ic('check', 18) }} Confirmar e refazer parcelas</button>
+  </div>
+  {% endif %}
+
+  <button class="btn {{ 'btn-cinza' if previa }}" style="width:100%">{{ 'Conferir de novo' if previa else 'Conferir parcelas' }}</button>
+  <a class="btn btn-cinza" style="width:100%" href="{{ url_for('pedido_detalhe', pid=p.id, aba='financeiro') }}">Voltar sem alterar</a>
+</form>
+{% endblock %}

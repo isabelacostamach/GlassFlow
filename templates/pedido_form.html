@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo">
+  <div><h1>{{ 'Fechar pedido' if orc else 'Novo pedido' }}</h1>
+  <p class="sub">{% if orc %}Orçamento #{{ orc.numero }} · {{ orc.cliente_nome }}{% else %}Preencha os dados do serviço fechado{% endif %}</p></div>
+</div>
+{% if erro %}<div class="erro" style="margin-bottom:12px">{{ erro }}</div>{% endif %}
+
+<form method="post" id="form" class="g-calc" autocomplete="off">
+  {% if orc %}<input type="hidden" name="orcamento_id" value="{{ orc.id }}">{% endif %}
+  <div style="display:grid;gap:12px">
+    <div class="cartao">
+      <div class="cab"><h2>Cliente</h2></div>
+      <div class="cb"><label class="rot">Nome</label><input class="campo" name="cliente_nome" value="{{ v.get('cliente_nome', '') }}" required></div>
+      <div><label class="rot">Telefone / WhatsApp</label><input class="campo" name="cliente_telefone" inputmode="tel" value="{{ v.get('cliente_telefone', '') }}"></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Serviço</h2></div>
+      <div class="cb"><label class="rot">Tipo</label>
+        <select class="campo" name="tipo_servico_id"><option value="">Selecione</option>
+          {% for t in tipos %}<option value="{{ t.id }}" {{ 'selected' if v.get('tipo_servico_id') == t.id }}>{{ t.nome }}</option>{% endfor %}
+        </select></div>
+      <div class="cb"><label class="rot">Descrição</label><textarea class="campo" name="descricao" rows="3">{{ v.get('descricao', '') }}</textarea></div>
+      <div><label class="rot">Endereço do serviço</label><input class="campo" name="endereco_servico" value="{{ v.get('endereco_servico', '') }}"></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Valores</h2></div>
+      <div class="gr2 cb">
+        <div><label class="rot">Valor total (R$)</label><input class="campo" name="valor_bruto" inputmode="decimal" value="{{ v.get('valor_bruto', '') }}" placeholder="0,00" required></div>
+        <div><label class="rot">Desconto (R$)</label><input class="campo" name="desconto" inputmode="decimal" value="{{ v.get('desconto', '') }}" placeholder="0,00"></div>
+      </div>
+      <div class="res-l s" style="border:0;padding-bottom:0"><span>Total a cobrar</span><b id="liquido">—</b></div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Pagamento</h2></div>
+      <div class="seg seg3 cb">
+        {% for k, nome in condicoes.items() %}
+        <label><input type="radio" name="condicao_pagamento" value="{{ k }}" {{ 'checked' if v.get('condicao_pagamento') == k }}><span>{{ nome }}</span></label>
+        {% endfor %}
+      </div>
+      <div id="g-entrada" class="cb"><label class="rot">Valor da entrada (R$)</label><input class="campo" name="entrada" inputmode="decimal" value="{{ v.get('entrada', '') }}" placeholder="0,00"></div>
+      <div id="g-parcelado" class="gr2 cb">
+        <div><label class="rot">Nº de parcelas</label><input class="campo" name="n_parcelas" type="number" inputmode="numeric" min="2" max="{{ regras.max_parcelas }}" value="{{ v.get('n_parcelas', '2') }}"></div>
+        <div><label class="rot">1º vencimento</label><input class="campo" name="primeiro_vencimento" type="date" value="{{ v.get('primeiro_vencimento', '') }}"></div>
+      </div>
+      <label class="chip cb"><input type="checkbox" name="recebido_agora" value="1" {{ 'checked' if v.get('recebido_agora') }}> Primeiro pagamento já foi recebido</label>
+      <div id="g-recebido" class="gr2 cb">
+        <div><label class="rot">Forma de pagamento</label>
+          <select class="campo" name="forma_pagamento_id"><option value="">Selecione</option>
+            {% for f in formas %}<option value="{{ f.id }}" {{ 'selected' if v.get('forma_pagamento_id') == f.id }}>{{ f.nome }}</option>{% endfor %}
+          </select></div>
+        <div><label class="rot">Data do recebimento</label><input class="campo" name="data_recebimento" type="date" value="{{ v.get('data_recebimento', '') }}"></div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Datas e observações</h2></div>
+      <div class="gr2 cb">
+        <div><label class="rot">Data do fechamento</label><input class="campo" name="data_fechamento" type="date" value="{{ v.get('data_fechamento', '') }}"></div>
+        <div><label class="rot">Previsão de execução</label><input class="campo" name="data_prevista" type="date" value="{{ v.get('data_prevista', '') }}"></div>
+      </div>
+      <div><label class="rot">Observações</label><textarea class="campo" name="observacoes" rows="2">{{ v.get('observacoes', '') }}</textarea></div>
+    </div>
+  </div>
+
+  <div class="cartao resumo">
+    <div class="cab"><h2>Parcelas previstas</h2></div>
+    <div id="previa" class="previa"><p class="mudo" style="font-size:.88rem">Informe o valor para ver as parcelas.</p></div>
+    <div id="previa-erro" class="aviso" style="display:none"></div>
+    <button class="btn" style="width:100%;margin-top:16px">{{ ic('check', 18) }} Fechar pedido</button>
+    <a class="btn btn-cinza" style="width:100%;margin-top:10px" href="{{ url_for('pedidos') }}">Cancelar</a>
+  </div>
+</form>
+
+<script>
+const F = document.getElementById("form");
+const $ = (s) => document.querySelector(s);
+const brl = n => Number(n).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+const num = s => { s = (s || "").trim().replace(/\s/g, ""); if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); return parseFloat(s) || 0; };
+const fmt = n => n.toFixed(2).replace(".", ",");
+const cond = () => (F.querySelector("input[name=condicao_pagamento]:checked") || {}).value || "integral";
+let entradaManual = !!F.entrada.value;
+let timer;
+
+function mostrar() {
+  const c = cond();
+  $("#g-entrada").style.display = (c === "entrada_restante_conclusao" || c === "parcelado") ? "block" : "none";
+  $("#g-parcelado").style.display = c === "parcelado" ? "grid" : "none";
+  $("#g-recebido").style.display = F.recebido_agora.checked ? "grid" : "none";
+}
+function sugerirEntrada() {
+  const liquido = num(F.valor_bruto.value) - num(F.desconto.value);
+  if (cond() === "entrada_restante_conclusao" && !entradaManual && liquido > 0) F.entrada.value = fmt(Math.round(liquido * {{ regras.entrada_sugerida_pct }}) / 100);
+}
+function dados() {
+  const o = {}; new FormData(F).forEach((v, k) => o[k] = v);
+  o.recebido_agora = F.recebido_agora.checked ? "1" : "";
+  return o;
+}
+async function previa() {
+  const liquido = num(F.valor_bruto.value) - num(F.desconto.value);
+  $("#liquido").textContent = liquido > 0 ? brl(liquido) : "—";
+  const r = await fetch("/api/pedidos/previa", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(dados())});
+  const j = await r.json();
+  const box = $("#previa"), er = $("#previa-erro");
+  box.textContent = ""; er.style.display = "none";
+  if (j.erro) {
+    if (num(F.valor_bruto.value) > 0) { er.textContent = j.erro; er.style.display = "block"; }
+    else { const p = document.createElement("p"); p.className = "mudo"; p.style.fontSize = ".88rem"; p.textContent = "Informe o valor para ver as parcelas."; box.appendChild(p); }
+    return;
+  }
+  j.parcelas.forEach(p => {
+    const l = document.createElement("div"); l.className = "res-l";
+    const a = document.createElement("span"); a.textContent = `${p.descricao} · ${p.vencimento.slice(8, 10)}/${p.vencimento.slice(5, 7)}/${p.vencimento.slice(0, 4)}`;
+    const b = document.createElement("b"); b.textContent = brl(p.valor);
+    l.appendChild(a); l.appendChild(b); box.appendChild(l);
+  });
+  const t = document.createElement("div"); t.className = "res-total";
+  t.innerHTML = "<span>Total</span><b></b>"; t.lastChild.textContent = brl(j.total); box.appendChild(t);
+}
+function agendar() { clearTimeout(timer); timer = setTimeout(previa, 250); }
+
+F.entrada.addEventListener("input", () => { entradaManual = true; });
+F.addEventListener("input", (e) => { if (e.target.name === "valor_bruto" || e.target.name === "desconto") sugerirEntrada(); mostrar(); agendar(); });
+F.addEventListener("change", () => { if (cond() !== "entrada_restante_conclusao") entradaManual = false; sugerirEntrada(); mostrar(); agendar(); });
+if (!F.condicao_pagamento.value) F.querySelector("input[name=condicao_pagamento]").checked = true;
+sugerirEntrada(); mostrar(); previa();
+</script>
+{% endblock %}

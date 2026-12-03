@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8EC5F5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GlassFlow">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Entrar · GlassFlow</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="stylesheet" href="/login.css">
+</head>
+<body class="login">
+  <div class="cena" aria-hidden="true">
+    <i class="arco a1"></i><i class="arco a2"></i><i class="arco a3"></i>
+    <i class="nuvem n1"></i><i class="nuvem n2"></i><i class="nuvem n3"></i><i class="nuvem n4"></i><i class="nuvem n5"></i>
+  </div>
+  <div class="topo-marca"><img src="/logo.png" alt="" width="30" height="30"><b>GlassFlow</b></div>
+
+  <main class="login-centro">
+    <section class="login-cartao" aria-labelledby="titulo">
+      <div class="marca">
+        <div class="logo-tile"><img src="/logo.png" alt="Logo GlassFlow" width="64" height="64"></div>
+        <p class="eyebrow">GlassFlow</p>
+        <h1 id="titulo">GlassFlow</h1>
+        <p class="sub">Digite o código de acesso da equipe<br>para entrar no sistema.</p>
+      </div>
+
+      <form method="post" action="{{ url_for('login') }}" id="form-login">
+        <input type="hidden" name="next" value="{{ destino }}">
+
+        <input type="hidden" name="codigo" id="codigo">
+        <div class="grupo-campo">
+          <label id="rot-codigo">Código de acesso</label>
+          <div class="codigo" role="group" aria-labelledby="rot-codigo">
+            {% for i in range(8) %}<input class="dig{{ ' sep' if i == 4 }}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1"
+                   autocomplete="off" aria-label="Número {{ i + 1 }} de 8" {{ 'autofocus' if i == 0 }}>{% endfor %}
+            <button class="olho" type="button" id="olho" aria-label="Mostrar código" aria-pressed="false">
+              <svg class="o-ver" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="o-esc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <label class="manter">
+          <input type="checkbox" name="manter" value="1" {{ 'checked' if manter }}>
+          <span class="chave" aria-hidden="true"></span>
+          <span class="manter-txt"><b>Manter conectado</b><small>Você entra só uma vez neste aparelho.</small></span>
+        </label>
+
+        <div class="erro" role="alert" {{ 'hidden' if not erro }}>{{ erro }}</div>
+
+        <button class="entrar" type="submit">
+          <span class="rotulo">Entrar</span>
+          <span class="spin" aria-hidden="true"></span>
+        </button>
+        <noscript><p class="erro">Ative o JavaScript do navegador para entrar.</p></noscript>
+      </form>
+      <div class="divisor"><span>Acesso restrito à equipe</span></div>
+    </section>
+  </main>
+
+<script>
+(function () {
+  var form = document.getElementById("form-login");
+  var digs = Array.prototype.slice.call(form.querySelectorAll(".dig"));
+  var oculto = document.getElementById("codigo");
+  var olho = document.getElementById("olho");
+  var enviando = false;
+
+  function atualizar() {
+    var v = digs.map(function (d) { return d.value; }).join("");
+    oculto.value = v;
+    return v;
+  }
+  function enviar() {
+    if (enviando) return;
+    enviando = true;
+    form.classList.add("carregando");
+    form.querySelector(".entrar").setAttribute("aria-busy", "true");
+    form.submit();
+  }
+  function preencher(texto, desde) {
+    var nums = (texto || "").replace(/\D/g, "");
+    for (var i = 0; i < nums.length && desde + i < digs.length; i++) digs[desde + i].value = nums[i];
+    var prox = Math.min(desde + nums.length, digs.length - 1);
+    digs[prox].focus();
+    if (atualizar().length === digs.length) enviar();
+  }
+
+  digs.forEach(function (d, i) {
+    d.addEventListener("input", function () {
+      var nums = d.value.replace(/\D/g, "");
+      d.value = "";
+      if (nums) preencher(nums, i); else atualizar();
+    });
+    d.addEventListener("keydown", function (e) {
+      if (e.key === "Backspace" && !d.value && i > 0) { digs[i - 1].value = ""; digs[i - 1].focus(); atualizar(); e.preventDefault(); }
+      else if (e.key === "ArrowLeft" && i > 0) { digs[i - 1].focus(); e.preventDefault(); }
+      else if (e.key === "ArrowRight" && i < digs.length - 1) { digs[i + 1].focus(); e.preventDefault(); }
+    });
+    d.addEventListener("paste", function (e) {
+      e.preventDefault();
+      preencher((e.clipboardData || window.clipboardData).getData("text"), i);
+    });
+    d.addEventListener("focus", function () { d.select(); });
+  });
+
+  olho.addEventListener("click", function () {
+    var mostrar = digs[0].type === "password";
+    digs.forEach(function (d) { d.type = mostrar ? "text" : "password"; });
+    olho.classList.toggle("on", mostrar);
+    olho.setAttribute("aria-pressed", mostrar);
+    olho.setAttribute("aria-label", mostrar ? "Ocultar código" : "Mostrar código");
+  });
+
+  form.addEventListener("submit", function (e) {
+    if (atualizar().length < 6) { e.preventDefault(); digs[Math.max(0, atualizar().length)].focus(); return; }
+    form.classList.add("carregando");
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { enviando = false; form.classList.remove("carregando"); } });
+  {% if erro %}form.querySelector(".codigo").classList.add("tremer");{% endif %}
+})();
+</script>
+</body>
+</html>

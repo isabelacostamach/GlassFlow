@@ -1,0 +1,64 @@
+{% from "_macros.html" import ic with context %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F2F2F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GlassFlow">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>{% block titulo %}GlassFlow{% endblock %}</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+{% block corpo %}
+{% set ep = request.endpoint %}
+{% set ep_ativo = 'orcamento_novo' if ep == 'orcamentos' else ep %}
+<div class="wrap">
+
+  <header class="topo-d">
+    <a class="logo" href="{{ url_for('dashboard') }}"><img src="/logo.png" alt="GlassFlow"><b>GlassFlow</b></a>
+    <nav class="pn-nav">
+      {% for e, nome, icone in MENU %}<a class="pn {{ 'ativo' if ep_ativo == e }}" href="{{ url_for(e) }}">{{ nome }}</a>{% endfor %}
+      <a class="pn {{ 'ativo' if ep_ativo == 'configuracoes' }}" href="{{ url_for('configuracoes') }}">Configurações</a>
+    </nav>
+    <div class="acoes">
+      {% if protegido %}<form method="post" action="{{ url_for('sair') }}"><button class="sair-d">Sair</button></form>{% endif %}
+      <a class="btn" href="{{ url_for('orcamento_novo') }}">{{ ic('plus', 18) }} Novo orçamento</a>
+    </div>
+  </header>
+
+  <header class="topo-m"><img src="/logo.png" alt="GlassFlow"><b>GlassFlow</b></header>
+
+  <main>{% block conteudo %}{% endblock %}</main>
+</div>
+
+<nav class="tabbar">
+  <a class="tb {{ 'ativo' if ep_ativo == 'dashboard' }}" href="{{ url_for('dashboard') }}">{{ ic('home', 24) }}Início</a>
+  <a class="tb {{ 'ativo' if ep_ativo == 'pedidos' }}" href="{{ url_for('pedidos') }}">{{ ic('clipboard', 24) }}Pedidos</a>
+  <a class="tb {{ 'ativo' if ep_ativo == 'orcamento_novo' }}" href="{{ url_for('orcamento_novo') }}">{{ ic('calculator', 24) }}Orçamento</a>
+  <a class="tb {{ 'ativo' if ep_ativo == 'financeiro' }}" href="{{ url_for('financeiro') }}">{{ ic('wallet', 24) }}Financeiro</a>
+  <button class="tb {{ 'ativo' if ep_ativo in ('agenda','relatorios','configuracoes') }}" type="button" onclick="document.getElementById('sheet').classList.add('aberto')">{{ ic('grid', 24) }}Mais</button>
+</nav>
+<div id="sheet" onclick="if(event.target===this)this.classList.remove('aberto')">
+  <div class="sheet-corpo">
+    <div class="alca"></div>
+    <div class="grupo">
+      <a class="linha-g" href="{{ url_for('agenda') }}">{{ ic('calendar', 22) }}Agenda<span class="seta">›</span></a>
+      <a class="linha-g" href="{{ url_for('orcamentos') }}">{{ ic('list', 22) }}Orçamentos salvos<span class="seta">›</span></a>
+      <a class="linha-g" href="{{ url_for('relatorios') }}">{{ ic('chart', 22) }}Relatórios<span class="seta">›</span></a>
+      <a class="linha-g" href="{{ url_for('configuracoes') }}">{{ ic('settings', 22) }}Configurações<span class="seta">›</span></a>
+    </div>
+    {% if protegido %}
+    <form method="post" action="{{ url_for('sair') }}" class="grupo" style="margin-top:12px"><button class="linha-g" style="color:var(--verm)">{{ ic('logout', 22) }}Sair deste aparelho</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+</body>
+</html>

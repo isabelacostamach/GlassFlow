@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# PostgreSQL embutido: roda o app (run_local.py) e os testes sem Docker
+pgserver
+pytest

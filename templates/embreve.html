@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic with context %}
+{% block conteudo %}
+<div class="pg-topo"><div><h1>{{ titulo }}</h1></div></div>
+<div class="cartao vazio">
+  {{ ic('wrench', 40) }}
+  <h2 style="font-size:1.1rem;font-weight:700">Em construção</h2>
+  <p class="mudo" style="max-width:420px;margin:8px auto 0;font-size:.92rem">{{ descricao }}</p>
+</div>
+{% endblock %}

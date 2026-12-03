@@ -1,0 +1,20 @@
+# Banco local para desenvolvimento. Os dados ficam no volume "glassflow-dados".
+#   docker compose up -d      sobe o PostgreSQL
+#   docker compose down       desliga (os dados continuam)
+#   docker compose down -v    desliga e apaga os dados
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: glassflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: glassflow
+      POSTGRES_PASSWORD: glassflow
+      POSTGRES_DB: glassflow
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - glassflow-dados:/var/lib/postgresql/data
+
+volumes:
+  glassflow-dados:

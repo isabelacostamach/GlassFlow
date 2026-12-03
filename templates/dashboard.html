@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, pill with context %}
+{% block conteudo %}
+{% set i = d.ind or {} %}
+{% set fat = (i.faturamento_contratado or 0) | float %}
+{% set rec = (i.total_recebido or 0) | float %}
+{% set pct_rec = ([100, (rec / fat * 100)] | min) if fat > 0 else 0 %}
+
+<div class="pg-topo">
+  <div>
+    <h1>{{ saudacao }}</h1>
+    <p class="sub cap">{{ data_hoje }}</p>
+  </div>
+</div>
+
+{% if demo %}
+<div class="faixa-demo"><span>Modo exemplo: dados fictícios só para ver o visual.</span><a href="{{ url_for('dashboard') }}">Sair</a></div>
+{% elif not d.tem_pedidos and not d.erros %}
+<div class="faixa-demo"><span>Ainda não há pedidos cadastrados.</span><a href="{{ url_for('dashboard', demo=1) }}">Ver exemplo</a></div>
+{% endif %}
+{% if d.erros %}
+<div class="erro" style="margin-bottom:12px">Não foi possível carregar alguns dados. Verifique a conexão com o banco.<br><small>{{ d.erros[0] }}</small></div>
+{% endif %}
+
+<div class="grade">
+  <div class="grade g-hero">
+    <div class="hero">
+      <div class="topo">
+        <div>
+          <small>Faturamento contratado · {{ mes_atual }}</small>
+          <div class="valor">{{ fat | brl }}</div>
+          {% if d.delta is not none %}
+          <span class="delta {{ 'neg' if d.delta < 0 }}">{{ ic('trend', 16) }}{{ '+' if d.delta >= 0 }}{{ d.delta }}% vs. mês anterior</span>
+          {% endif %}
+        </div>
+        <a class="seta" href="{{ url_for('pedidos') }}" aria-label="Ver pedidos">{{ ic('arrow', 22) }}</a>
+      </div>
+      <div class="prog">
+        <div class="trilho"><div class="barra" style="width:{{ pct_rec | round(0) | int }}%"></div></div>
+        <div class="leg"><span>Recebido no mês: {{ rec | brl }}</span><span>{{ pct_rec | round(0) | int }}%</span></div>
+      </div>
+    </div>
+
+    <div class="g-kpi">
+      <div class="cartao kpi"><div class="l1">Total recebido <span class="i-ok">{{ ic('banknote', 20) }}</span></div><b>{{ i.total_recebido | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">A receber <span class="i-amb">{{ ic('hourglass', 20) }}</span></div><b>{{ i.total_a_receber | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">Despesas pagas <span class="i-per">{{ ic('receipt', 20) }}</span></div><b>{{ i.despesas_pagas | brl }}</b></div>
+      <div class="cartao kpi"><div class="l1">Saldo de caixa <span class="i-mar">{{ ic('wallet', 20) }}</span></div><b>{{ i.saldo_caixa | brl }}</b></div>
+    </div>
+  </div>
+
+  <div class="grade g-meio">
+    <div class="cartao">
+      <div class="cab"><h2>Faturamento mensal</h2><span class="mudo" style="font-size:.82rem">Últimos 6 meses</span></div>
+      <div class="barras">
+        {% for b in d.barras %}
+        <div class="col {{ 'atual' if b.atual }}">
+          <div class="alvo">
+            {% if b.atual and b.valor > 0 %}<div class="tip">{{ b.valor | brl_curto }}</div>{% endif %}
+            <div class="bar {{ 'atual' if b.atual }} {{ 'vazio' if b.valor == 0 }}" style="height:{{ b.pct }}%"></div>
+          </div>
+          <span class="m">{{ b.mes }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="cartao">
+      {% set g = d.gauge %}
+      {% set cores = ['#0A47D6', '#FFC933', '#C7C7CC'] %}
+      <div class="cab"><h2>Situação dos pedidos</h2><a class="ver" href="{{ url_for('pedidos') }}">Ver todos</a></div>
+      <div class="total-g"><b>{{ g.total }}</b><span>pedidos ativos</span></div>
+      {% if g.total > 0 %}
+      <div class="empilhada">
+        {% for s in g.segs %}{% if s.n > 0 %}<i style="flex:{{ s.n }};background:{{ cores[loop.index0] }}"></i>{% endif %}{% endfor %}
+      </div>
+      {% else %}<div class="emp-vazio"></div>{% endif %}
+      <div class="sit">
+        {% for s in g.segs %}
+        <div class="r"><em style="background:{{ cores[loop.index0] }}"></em>{{ s.nome }}<b>{{ s.n }}</b></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="grade g-baixo">
+    <div class="cartao">
+      <div class="cab"><h2>Próximos serviços</h2><a class="ver" href="{{ url_for('agenda') }}">Agenda</a></div>
+      <div class="lista">
+        {% for p in d.proximos %}
+        <div class="it">
+          <div class="dia"><b>{{ p.data | dia }}</b><small>{{ p.data | mes_abrev }}</small></div>
+          <div class="t"><b>{{ p.cliente }}</b><small>{{ p.tipo }}{% if p.hora %} · {{ p.hora }}{% endif %}{% if p.pedido %} · #{{ p.pedido }}{% endif %}</small></div>
+        </div>
+        {% else %}<div class="vazio-l">Nenhum serviço agendado.</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Últimos pedidos</h2><a class="ver" href="{{ url_for('pedidos') }}">Ver todos</a></div>
+      <div class="lista">
+        {% for u in d.ultimos %}
+        <div class="it">
+          <div class="t"><b>{{ u.cliente }}</b><small>#{{ u.numero }} · {{ u.servico }}</small></div>
+          <div class="d"><b>{{ u.valor | brl }}</b>{{ pill(STATUS_FIN, u.st_fin) }}</div>
+        </div>
+        {% else %}<div class="vazio-l">Nenhum pedido cadastrado.</div>{% endfor %}
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cab"><h2>Em atraso</h2>{% if d.atrasados %}<span class="tag c-per">{{ d.atrasados | length }}</span>{% endif %}</div>
+      <div class="lista">
+        {% for a in d.atrasados %}
+        <div class="it">
+          <div class="t"><b>{{ a.cliente }}</b><small>#{{ a.numero }} · <span style="color:var(--verm);font-weight:600">{{ a.saldo | brl }}</span></small></div>
+        </div>
+        {% else %}<div class="vazio-l">Nenhum pagamento atrasado.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

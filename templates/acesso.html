@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block corpo %}
+<div class="centro">
+  <div class="cartao caixa">
+    <img src="/logo.png" alt="GlassFlow" width="84" height="84" style="object-fit:contain">
+    <h1 style="font-size:1.6rem;margin-top:12px;font-weight:700;letter-spacing:-.03em">GlassFlow</h1>
+    <p class="mudo" style="font-size:.9rem;margin-top:4px">Digite o código de acesso</p>
+    <form method="post" style="margin-top:24px;display:grid;gap:12px">
+      <input class="campo" type="password" name="codigo" placeholder="Código" required autofocus>
+      {% if erro %}<div class="erro">{{ erro }}</div>{% endif %}
+      <button class="btn">Entrar</button>
+    </form>
+    <p class="mudo" style="font-size:.75rem;margin-top:14px">O código fica salvo neste aparelho.</p>
+  </div>
+</div>
+{% endblock %}

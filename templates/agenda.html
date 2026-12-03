@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, pill with context %}
+{% block conteudo %}
+{% set abas = [('calendario', 'Calendário'), ('lista', 'Compromissos')] %}
+<div class="pg-topo">
+  <div><h1>Agenda</h1>{% if aba == 'lista' %}<p class="sub">{{ total }} {{ 'compromisso' if total == 1 else 'compromissos' }} em {{ per.rotulo }}</p>{% endif %}</div>
+  <div class="pg-acoes"><a class="btn" href="{{ url_for('agenda_novo') }}">{{ ic('plus', 18) }} Novo</a></div>
+</div>
+
+{% if msg %}<div class="{{ 'banner-ok' if ok else 'erro' }}" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+
+<div class="abas">
+  {% for k, nome in abas %}<a class="{{ 'ativo' if aba == k }}" href="{{ url_for('agenda', aba=k) }}">{{ nome }}</a>{% endfor %}
+</div>
+
+{% if aba == 'calendario' %}
+<div class="filtros-seg">
+  {% for k, nome in MODOS.items() %}<a class="fchip {{ 'ativo' if modo == k or (not modo and k == 'MONTH') }}" href="{{ url_for('agenda', aba='calendario', modo=k) }}">{{ nome }}</a>{% endfor %}
+  <a class="fchip" href="https://calendar.google.com/calendar/u/0/r?cid={{ cal_id | urlencode }}" target="_blank" rel="noopener" style="margin-left:auto">Abrir no Google ↗</a>
+</div>
+<div class="cartao cal-box">
+  <iframe id="gcal" title="Google Agenda" src="{{ embed }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
+<p class="mudo" style="font-size:.78rem;margin-top:10px">
+  Este calendário é só para consultar. Para criar ou editar um compromisso, use <b>Novo</b> aqui (e depois “Google” no compromisso) ou o app do Google Agenda.
+</p>
+<script>
+
+(function () {
+  var f = document.getElementById("gcal");
+  if (!{{ (not modo) | tojson }} || window.innerWidth >= 700) return;
+  f.src = f.src.replace("mode=MONTH", "mode=AGENDA");
+})();
+</script>
+
+{% else %}
+<div class="mes-nav">
+  <a href="{{ url_for('agenda', aba='lista', mes=per.ant, tipo=tipo or None) }}" aria-label="Mês anterior">‹</a>
+  <b>{{ per.rotulo }}</b>
+  <a href="{{ url_for('agenda', aba='lista', mes=per.prox, tipo=tipo or None) }}" aria-label="Próximo mês">›</a>
+</div>
+<div class="filtros-seg">
+  <a class="fchip {{ 'ativo' if not tipo }}" href="{{ url_for('agenda', aba='lista', mes=per.mes) }}">Todos</a>
+  {% for k, nome in TIPOS.items() %}<a class="fchip {{ 'ativo' if tipo == k }}" href="{{ url_for('agenda', aba='lista', mes=per.mes, tipo=k) }}">{{ nome }}</a>{% endfor %}
+</div>
+
+{% if erro %}<div class="erro" style="margin-bottom:12px">Não foi possível carregar a agenda. Confira se o banco foi criado (<b>python init_db.py</b>).<br><small>{{ erro }}</small></div>{% endif %}
+{% if not grupos and not erro %}
+<div class="cartao vazio">{{ ic('calendar', 40) }}<p class="mudo">Nenhum compromisso {{ 'deste tipo ' if tipo }}em {{ per.rotulo }}.</p></div>
+{% endif %}
+
+{% for g in grupos %}
+<div class="ag-dia {{ 'hoje' if g.hoje }}">{{ g.rotulo }}{% if g.hoje %} · hoje{% endif %}</div>
+{% for a in g['itens'] %}
+<div class="ag {{ 'inativo' if a.status in ('cancelado', 'realizado') }}">
+  <div class="l1">
+    <div class="hora">{{ a.hora_inicio[:5] if a.hora_inicio else 'Dia todo' }}{% if a.hora_fim %}<small>{{ a.hora_fim[:5] }}</small>{% endif %}</div>
+    <div class="t">
+      <b>{{ a.nome }}</b>
+      <small>{{ TIPOS.get(a.tipo, a.tipo) }}{% if a.numero %} · <a href="{{ url_for('pedido_detalhe', pid=a.pedido_id) }}" style="color:var(--azul)">Pedido #{{ a.numero }}</a>{% endif %}{% if a.tecnico %} · {{ a.tecnico.nome }}{% endif %}</small>
+      {% if a.endereco %}<small class="end">{{ ic('pin', 13) }} <a href="https://www.google.com/maps/search/?api=1&query={{ a.endereco | urlencode }}" target="_blank" rel="noopener">{{ a.endereco }}</a></small>{% endif %}
+      {% if a.observacoes %}<small style="white-space:pre-line">{{ a.observacoes }}</small>{% endif %}
+    </div>
+    {{ pill(SIT, a.status) }}
+  </div>
+  <div class="ag-acoes">
+    <a href="{{ url_for('agenda_editar', aid=a.id) }}">Editar</a>
+    <a href="{{ a.google }}" target="_blank" rel="noopener">Google ↗</a>
+    <form method="post" action="{{ url_for('agenda_status', aid=a.id) }}">
+      <select name="status" onchange="this.form.submit()" aria-label="Alterar status">
+        {% for k, v in SIT.items() %}<option value="{{ k }}" {{ 'selected' if a.status == k }}>{{ v[0] }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% endblock %}
